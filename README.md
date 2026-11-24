@@ -1,1 +1,1 @@
-# csci25Capstone
+# csci26Capstone
