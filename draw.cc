@@ -114,7 +114,7 @@ void drawBridges() {
     }
     
     drawCard(g, 0, 175, 180, 252, 4);
-    drawFlower(g, 200, 200, 50);
+    drawFlower(g, 200, 200);
 //    drawGlyph(b);
 
     b.setDataStructure(&g);
