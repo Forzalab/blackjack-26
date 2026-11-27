@@ -7,11 +7,12 @@ using namespace std;
 
 // ---- palette boilerplate----
 const string SUIT_RED    = "#C8323C";  // pips, digits
-const string BORDER      = "#4A4A55";  // card box dots
-const string BORDER_EDGE = "#9A9AA5";  // links between border dots
+const string BORDER      = "#4A4A55";  // card box Nodes
+const string BORDER_EDGE = "#9A9AA5";  // links between border Nodes
 const string EVAL        = "#D62828";  // flower centre
 const string STATE       = "#F07070";  // 9 state nodes
-const string PETAL       = "#4682B4";  // flower links
+const string PETAL       = "#9EC5E5";  // flower links
+const string PETAL_BACK  = "#e5be9e";  // flower links
 const string GLYPH       = "#1D2330";  // JP character
 const string ACCENT      = "#E0A800";  // spare: win highlight
 const string CHIP_CREAM  = "#F3E6C4";  // chip inserts (later)
@@ -34,7 +35,7 @@ double getSizeFor(const Shape& shape, double desiredWidth) {
     return (2 * desiredWidth / d1) * (2 * desiredWidth / d1);
 }
 
-void drawDot(Graph& g, const string& name, double x, double y, double size, const Shape& shape, const string& color, const string& label = "") {
+void drawNode(Graph& g, const string& name, double x, double y, double size, const Shape& shape, const string& color, const string& label = "") {
     // shape always centers at (x,y), not top-left!!!!!!!!!
 
     // (0,0) top left, x right y down
@@ -46,20 +47,55 @@ void drawDot(Graph& g, const string& name, double x, double y, double size, cons
     size += 1;
     
     g.addVertex(name, "");
-    auto* v = g.getVertex(name);
-    v->setLocation(xx, yy);
-    v->setShape(shape);
-    v->setSize(getSizeFor(shape, size));
-    v->setColor(Color(color));
-    v->setLabel(label);
+    auto* vertex = g.getVertex(name);
+    vertex->setLocation(xx, yy);
+    vertex->setShape(shape);
+    vertex->setSize(getSizeFor(shape, size));
+    vertex->setColor(color);
+    vertex->setLabel(label);
+}
+
+void drawEdge(Graph& g, const string& from, const string& to, double thiccness, const string& color) {
+    if (from == to) throw runtime_error("2 nodes r the same!!!");
+    g.addEdge(from, to);
+    auto* edge = g.getLinkVisualizer(from, to);
+    edge->setColor(color);
+    edge->setThickness(thiccness);
 }
 
 // y = 0 from bottom, incr up to the top
 // dont guard radius, we will adjust by hand, YAGNI
 void drawCard(Graph& p0, double x, double y, double w, double h, int rank) {}
 
-void drawFlower(Graph& g, double cx, double cy, double rx, double ry) {
-    
+void drawFlower(Graph& g, double x, double y, double scale = 1) {
+    struct classNode {
+         double dx;
+         double dy;
+         double DSize;         
+         string name; // label == name
+         string color = STATE;
+         Shape shape = CIRCLE;
+    };
+    // precomputed value for flower petals
+    const vector<classNode> flowerNodeList {
+        {150, 190, 24, "Eval", EVAL, WYE}, // must be first as hub
+        {150,   0, 16, "Deal"},
+        {246,  44, 16, "CheckNaturals"},
+        {298, 157, 16, "PlayerTurn"},
+        {280, 285, 16, "DealerTurn"},
+        {201, 369, 16, "FlipHole"},
+        { 99, 369, 16, "Settle"},
+        { 20, 285, 16, "Win"},
+        {  2, 157, 16, "Push"},
+        { 54,  44, 16, "PlayAgain"},
+    };
+    // node & edge draw
+    for (auto& node : flowerNodeList) {
+        drawNode(g, node.name, x + node.dx*scale, y + node.dy*scale, node.DSize, node.shape, node.color, node.name);
+        if (node.name == "Eval") continue; // eval always go first
+        drawEdge(g, "Eval", node.name, 0.5, PETAL);
+        drawEdge(g, node.name, "Eval", 0.3, PETAL_BACK);
+    }
 }
 
 void drawGlyph(Graph& g) {}
@@ -69,16 +105,16 @@ void drawBridges() {
     Graph g;  
 
     // make bkg
-    for (int i = 0; i < 30; i++) {
-        for (int j = 0; j < 30; j++) {
+    for (int y = 0; y < 35; y++) {
+        for (int x = 0; x < 50; x++) {
             // to avoid grid, we anti alias by setting width > distance --> oevrlap nodes
             // param: coords firts, size later -> size > direction
-            drawDot(g, "bkg"+to_string(i)+" "+to_string(j), 20*i, 20*j, 20, SQUARE, "#000000");
+            drawNode(g, "bkg"+to_string(x)+" "+to_string(y), 20*x, 20*y, 20, SQUARE, "#000000");
         }
     }
     
     drawCard(g, 0, 175, 180, 252, 4);
-    drawFlower(g, 470, 300, 150, 190);
+    drawFlower(g, 200, 200, 50);
 //    drawGlyph(b);
 
     b.setDataStructure(&g);
