@@ -217,7 +217,11 @@ bool askYesNo() {
         if (!std::getline(std::cin, line)) return false;    // input closed: quit
         if (!line.empty() && line[0] == 'y') return true;
         if (!line.empty() && line[0] == 'n') return false;
-        if (!line.empty() && line[0] == 'b') drawBridges();
+        if (!line.empty() && line[0] == 'b') {
+            // much mroe helpful msg this way
+            try { drawBridges(); }
+            catch (const string& e) { cerr << "BRIDGES: " << e << endl; }
+        }
     }
 }
 

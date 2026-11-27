@@ -6,15 +6,15 @@ using namespace bridges;
 using namespace std;
 
 // ---- palette boilerplate----
-const string SUIT_RED    = "#C8323C";  // pips, digits
-const string BORDER      = "#4A4A55";  // card box Nodes
-const string BORDER_EDGE = "#9A9AA5";  // links between border Nodes
-const string EVAL        = "#D62828";  // flower centre
-const string STATE       = "#F07070";  // 9 state nodes
-const string PETAL       = "#9EC5E5";  // flower links
-const string PETAL_BACK  = "#e5be9e";  // flower links
-const string GLYPH       = "#1D2330";  // JP character
-const string ACCENT      = "#E0A800";  // spare: win highlight
+const string SUIT_RED    = "#FF4D5E";  // pips, digits
+const string BORDER      = "#E8E8F0";  // card box Nodes
+const string BORDER_EDGE = "#8A8AA0";  // links between border Nodes
+const string EVAL        = "#FF2E63";  // flower centre
+const string STATE       = "#FF9BB3";  // 9 state nodes
+const string PETAL       = "#4FC3F7";  // flower links
+const string PETAL_BACK  = "#FFB74D";  // flower links
+const string GLYPH       = "#F5F5F5";  // JP character
+const string ACCENT      = "#FFD60A";  // spare: win highlight
 const string CHIP_CREAM  = "#F3E6C4";  // chip inserts (later)
 
 using Graph = GraphAdjList<string, string, string>;
@@ -109,7 +109,7 @@ void drawBridges() {
         for (int x = 0; x < 50; x++) {
             // to avoid grid, we anti alias by setting width > distance --> oevrlap nodes
             // param: coords firts, size later -> size > direction
-            drawNode(g, "bkg"+to_string(x)+" "+to_string(y), 20*x, 20*y, 20, SQUARE, "#000000");
+            drawNode(g, "bkg"+to_string(x)+" "+to_string(y), 18*x, 18*y, 19, SQUARE, "#000000");
         }
     }
     
