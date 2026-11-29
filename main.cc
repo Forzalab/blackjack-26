@@ -379,21 +379,21 @@ unordered_map<int, double> dealerBustMap{}; // 6 bit total-softHand -> bust chan
 
 enum Hand : bool { softHand = 0, hardHand = 1 };
 
-double dealerBust(int total, Hand hand, bool isRoot = true) {
+double dealerBust(int currentTotal, Hand currentHand, bool isRoot = true) {
     auto encode = [](int i, Hand h) -> int { return (i << 1) + (int)h; };
     auto decode = [](int encoded, bool pairLoc) -> int {
         return (pairLoc) ? (encoded % 2) : (encoded >> 1); // loc 1, loc 0
     };
-    int lookupId = encode(total, hand);
+    int lookupId = encode(currentTotal, currentHand);
 
     // base case using cosntant - "backtrack" shall run below this if-section instead
     if (isRoot)
         dealerBustMap.clear();
-    if (total > 21)
+    if (currentTotal > 21)
         return 1; // == 21 is checkable and not bust, bcs we need it for recursive call. actual gameplay will handle 21. dealer must bust over 21
-    else if (total < 2)
+    else if (currentTotal < 2)
         return -1;
-    else if (total >= 17 && total <= 21)
+    else if (currentTotal >= 17 && currentTotal <= 21)
         return 0; // dealer must stand over 16. w/o this dealer bust even if he plays till heat death of the universe
     else if (dealerBustMap.count(lookupId))
         return dealerBustMap.at(lookupId); // mem-mœi-së
@@ -406,11 +406,11 @@ double dealerBust(int total, Hand hand, bool isRoot = true) {
 
     for (int i = 1; i <= 13; (i++ && totalRun++)) { // 11..13 is J Q K
         int cardValue = (i > 10) ? 10 : i;          // J Q K.  will reuse cardValue later
-        bool willBust = (cardValue + total > 21);
+        bool willBust = (cardValue + currentTotal > 21);
         bool isAce = (i == 1);
-        bool isHardHand = (hand == Hand::hardHand);
-        bool isSoftHand = (hand == Hand::softHand);
-        bool elevenWillBust = (cardValue + total + ACE_BONUS > 21);
+        bool isHardHand = (currentHand == Hand::hardHand);
+        bool isSoftHand = (currentHand == Hand::softHand);
+        bool elevenWillBust = (cardValue + currentTotal + ACE_BONUS > 21);
         bool canSqueezeAnElevenIn = !willBust && isAce && isHardHand && !elevenWillBust;
         bool aceElevenShouldRetractNow = willBust && isSoftHand;
         bool bustForReal = willBust && isHardHand;
@@ -419,13 +419,13 @@ double dealerBust(int total, Hand hand, bool isRoot = true) {
         // 3-state FSM: under 21 can promote soft, over 21 demote
 
         if (aceElevenShouldRetractNow)
-            canHit.push_back(encode(cardValue + (total - ACE_BONUS), Hand::hardHand)); // ace used up for the 11, so it ensures the one used here is the only one provided prev "total" correctly keeps track of Ace. never soft false becoming true, as we do not know dealer inv here
+            canHit.push_back(encode(cardValue + (currentTotal - ACE_BONUS), Hand::hardHand)); // ace used up for the 11, so it ensures the one used here is the only one provided prev "currentTotal" correctly keeps track of Ace. never soft false becoming true, as we do not know dealer inv here
         else if (bustForReal)
             bustRun += 1;
         else if (canSqueezeAnElevenIn)
-            canHit.push_back(encode((cardValue + ACE_BONUS) + total, Hand::softHand));
+            canHit.push_back(encode((cardValue + ACE_BONUS) + currentTotal, Hand::softHand));
         else
-            canHit.push_back(encode(cardValue + total, hand)); // non-bust card gets a "exploding die reroll"
+            canHit.push_back(encode(cardValue + currentTotal, currentHand)); // non-bust card gets a "exploding die reroll"
     }
 
     // keep totalRun from now on, DO NOT DOUBLE-SUM. any seemingly successful run, we check AGAIN. ex: bustRun of value 4 is 0, but after fiddling, it turns out to be 0.65... then just plus that in the probability calc.
