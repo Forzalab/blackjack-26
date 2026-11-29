@@ -377,23 +377,31 @@ vector<long long> askedCount(64, 0); // max val encoding 6 bits
 
 unordered_map<int, double> dealerBustMap{}; // 6 bit total-softHand -> bust chance
 
-double dealerBust(int total, bool softHand, bool isRoot = true) {
-    auto encode = [](int i, bool b) -> int { return (i << 1) + (int)b; };
+enum Hand : bool { softHand = 0, hardHand = 1 };
+
+double dealerBust(int total, Hand hand, bool isRoot = true) {
+    auto encode = [](int i, Hand h) -> int { return (i << 1) + (int)h; };
     auto decode = [](int encoded, bool pairLoc) -> int {
         return (pairLoc) ? (encoded % 2) : (encoded >> 1); // loc 1, loc 0
     };
-    int lookupId = encode(total, softHand);
+    int lookupId = encode(total, hand);
 
-    // base case using cosntant - "backtrack" below this section instead
+    // base case using constant - "backtrack" below this section instead
     if (isRoot)
         dealerBustMap.clear();
-    if (total > 21)
-        return 1; // == 21 is checkable and not bust, bcs we need it for recursive call. actual gameplay will handle 21. dealer must bust over 21
-    else if (total < 2)
+
+    bool isBust = total > 21;                    // == 21 is checkable and not bust, bcs we need it for recursive call. actual gameplay will handle 21. dealer must bust over 21
+    bool isBadInput = total < 2;
+    bool dealerStands = total >= 17 && total <= 21; // dealer must stand over 16. w/o this dealer bust even if he plays till heat death of the universe
+    bool alreadyMemoized = dealerBustMap.count(lookupId);
+
+    if (isBust)
+        return 1;
+    else if (isBadInput)
         return -1;
-    else if (total >= 17 && total <= 21)
-        return 0; // dealer must stand over 16. w/o this dealer bust even if he plays till heat death of the universe
-    else if (dealerBustMap.count(lookupId))
+    else if (dealerStands)
+        return 0;
+    else if (alreadyMemoized)
         return dealerBustMap.at(lookupId); // mem-mœi-së
 
     askedCount[lookupId]++; // for recursive call count. assume root call is uncounted
@@ -403,35 +411,41 @@ double dealerBust(int total, bool softHand, bool isRoot = true) {
     vector<int> canHit{};
 
     for (int i = 1; i <= 13; (i++ && totalRun++)) { // 11..13 is J Q K
-        int val = (i > 10) ? 10 : i;                // J Q K.  will reuse cardValue later
+        int cardValue = (i > 10) ? 10 : i;           // J Q K.  will reuse cardValue later
 
-        bool willBust = (val + total > 21);
-        bool hardHand = !softHand;
-        bool canSqueezeAnElevenIn = !willBust && (val + total + ACE_BONUS < 21);
+        // ONLY ONE TOTAL FOR ACE IS TRACKED
+        // 3-state FSM: under 21 can promote soft, over 21 demote
+        bool willBust = (cardValue + total > 21);
+        bool isAce = (i == 1);
+        bool isHard = (hand == Hand::hardHand);
+        bool isSoft = (hand == Hand::softHand);
+        bool elevenFits = (cardValue + total + ACE_BONUS <= 21);
 
-        // willBust on hand hardness change. ONLY ONE TOTAL FOR ACE IS TRACKED
-        if (i != 1)
-            continue;
-        if (willBust && softHand)
-            canHit.push_back(encode(val + (total - ACE_BONUS), hardHand)); // ace used up for the 11, so it ensures the one used here is the only one provided prev "total" correctly keeps track of Ace. never soft false becoming true, as we do not know dealer inv here
-        else if (willBust && hardHand)
+        bool canSqueezeAnElevenIn = !willBust && isAce && isHard && elevenFits;
+        bool payBackCoupon = willBust && isHard;
+        bool bustForReal = willBust && isSoft;
+
+        if (payBackCoupon)
+            canHit.push_back(encode(val + (total - ACE_BONUS), Hand::softHand)); // ace used up for the 11, so it ensures the one used here is the only one provided prev "total" correctly keeps track of Ace. never soft false becoming true, as we do not know dealer inv here
+        else if (bustForReal)
             bustRun += 1;
         else if (canSqueezeAnElevenIn)
-            canHit.push_back(encode((val + ACE_BONUS) + total, softHand /*keep state of hand*/));
+            canHit.push_back(encode((cardValue + ACE_BONUS) + total, Hand::hardHand));
         else
-            canHit.push_back(encode(val + total, softHand /*keep state of hand*/)); // non-bust card gets a "exploding die reroll"
+            canHit.push_back(encode(cardValue + total, hand)); // non-bust card gets a "exploding die reroll"
     }
 
     // keep totalRun from now on, DO NOT DOUBLE-SUM. any seemingly successful run, we check AGAIN. ex: bustRun of value 4 is 0, but after fiddling, it turns out to be 0.65... then just plus that in the probability calc.
 
-    // do not do magic brnahcing logic in the loop below
+    // do not do magic branching logic in the loop below
     for (auto &encodedTotal : canHit) {
-        int newTotal = decode(encodedTotal, 0);
-        bool nextSoftHand = decode(encodedTotal, 1);
-        double dealerBustWithNewTotal = dealerBust(nextTotal, nextSoftHand, false);
-        if (dealerBustWithNewTotal < 0)
+        int nextTotal = decode(encodedTotal, 0);
+        Hand nextSoftHand = static_cast<Hand>(decode(encodedTotal, 1));
+        double dealerBustWithNextTotal = dealerBust(nextTotal, nextSoftHand, false);
+        bool badResult = dealerBustWithNextTotal < 0;
+        if (badResult)
             continue; // assume good-mannered for now
-        bustRun += dealerBustWithNewTotal;
+        bustRun += dealerBustWithNextTotal;
     }
     double bustChance = bustRun / totalRun;
     dealerBustMap.insert(make_pair(lookupId, bustChance));
