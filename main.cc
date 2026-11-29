@@ -373,7 +373,7 @@ void startRound() {
     eval();
 }
 
-long long askedCount[32] = {0}; // askedCount[t] = times dealerBust(t) was called (L2)
+vector<long long> askedCount(22, 0); // askedCount[t] = times dealerBust(t) was called (L2)
 
 double dealerBust(int total) {
 
