@@ -376,7 +376,7 @@ void startRound() {
 vector<long long> askedCount(22, 0); // askedCount[t] = times dealerBust(t) was called (L2)
 
 unordered_map<int, double> dealerBustMap{}; // L3 memo: total -> bust chance
-// int is the ID: which is 5 bits of total follwoed by softAceUsed which is one bit.
+// int is the ID: which is 5 bits of total followed by softAceUsed which is one bit.
 // totalSoft is handled by outside code, say if total ALREADY summed with an Ace 11.
 double dealerBust(int total, bool softAceUsed) {
     int lookupId = total << 5 + (int)softAceUsed;
@@ -387,9 +387,9 @@ double dealerBust(int total, bool softAceUsed) {
     else if (total < 2)
         return -1;
     else if (total >= 17 && total <= 21)
-        return 0; // dealer must stand over 16. w/o this dealer bust even if he plays till heat death of universe
+        return 0; // dealer must stand over 16. w/o this dealer bust even if he plays till heat death of the universe
     else if (dealerBustMap.count(lookupId))
-        return dealerBustMap.at(lookupId); // memoissë
+        return dealerBustMap.at(lookupId); // memoized
 
     askedCount[lookupId]++; // for recursive call count. assume root call is uncounted
 
@@ -414,9 +414,9 @@ double dealerBust(int total, bool softAceUsed) {
             canHit.push_back(val + total); // non-bust card gets a "exploding die reroll"
         totalRun += 1;
     }
-    // keep total run, DO NOT SUM MORE. any "zeroed" run which si preusmed succesful, we check AGAIN. like, b4, bustRun of value 4 is 0, but after fiddling, it turns out to be 0.65.. then just plus that in the probqability calc.
+    // keep total run, DO NOT SUM MORE. any "zeroed" run which is presumed successful, we check AGAIN. like, before, bustRun of value 4 is 0, but after fiddling, it turns out to be 0.65.. then just plus that in the probability calc.
     for (auto &nextTotal : canHit) {
-        double dealerBustWithNewTotal = dealerBust(nextTotal, softAceUsed); // ace  used up for the 11, so it wnsures the the used here is the only one provided prev "total" correctly keeps track of Ace. never soft false becoming true, as we do not know dealer inv here
+        double dealerBustWithNewTotal = dealerBust(nextTotal, softAceUsed); // ace used up for the 11, so it ensures the one used here is the only one provided prev "total" correctly keeps track of Ace. never soft false becoming true, as we do not know dealer inv here
         if (dealerBustWithNewTotal < 0)
             continue; // assume good-mannered for now
         bustRun += dealerBustWithNewTotal;
