@@ -383,6 +383,8 @@ double dealerBust(int total) {
         return -1;
     else if (total >= 17 && total <= 21)
         return 0; // dealer must stand over 16. w/o this dealer bust even if he plays till heat death of universe
+    else if (dealerBustMap.count(total))
+        return dealerBustMap.at(total); // memoissë
 
     askedCount[total]++; // for recursive call count. assume root call is uncounted
 
@@ -406,7 +408,9 @@ double dealerBust(int total) {
             continue; // assume good-mannered for now
         bustRun += dealerBustWithNewTotal;
     }
-    return bustRun / totalRun;
+    double bustChance = bustRun / totalRun;
+    dealerBustMap.insert(make_pair(insert, bustChance));
+    return bustChance;
 }
 
 void printAskedCount() {
