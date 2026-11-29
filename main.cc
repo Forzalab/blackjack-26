@@ -373,6 +373,26 @@ void startRound() {
     eval();
 }
 
+double dealerBust(int total) {
+if (total >= 21) return 1;
+else if (total < 2) return -1;
+/*else if (total >= 17 && total < 21) */ // should cont until hit 21
+double totalRun = 0, bustRun = 0;
+vector<int> canHit{};
+for (int i = 1; i <= 13; i++) { // 10 bcs max card val is 10. todo: ace 11. 11..13 is J Q K
+int val = (i>10) ? 10 : i; // will reuse cardValue later
+if (val + total > 21) { bustRun += 1; canHit.push_back(i); }
+totalRun += 1;
+}
+// keep total run, DO NOT SUM MORE. any "zeroed" run which si preusmed succesful, we check AGAIN. like, b4, bustRun of value 4 is 0, but after fiddling, it turns out to be 0.65.. then just plus that in the probqability calc.
+for (auto& nextTotal : canHit) {
+double dealerBustWithNewTotal = dealerBust(nextTotal);
+if (dealerBustWithNewTotal < 0) continue; // assume good-mannered for now
+bustRun += dealerBustWithNewTotal;
+}
+return bustRun/totalRun;
+}
+
 int main() {
     srand(time(NULL));
     buildTable();
