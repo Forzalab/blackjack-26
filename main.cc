@@ -377,10 +377,10 @@ void startRound() {
 // naive ver
 double dealerBust(int total) {
     if (total > 21)
-        return 1; // == 21 is checkable and not bust, bcs we need it for recursive call. dealer must bust over 21
+        return 1; // == 21 is checkable and not bust, bcs we need it for recursive call. actual gameplay will handle 21. dealer must bust over 21
     else if (total < 2)
         return -1;
-    else if (total >= 17 && total < 21)
+    else if (total >= 17 && total <= 21)
         return 0; // dealer must stand over 16. w/o this dealer bust even if he plays till heat death of universe
 
     // otherwise, dealer must hit.
