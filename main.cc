@@ -376,7 +376,8 @@ void startRound() {
 vector<long long> askedCount(22, 0); // askedCount[t] = times dealerBust(t) was called (L2)
 
 unordered_map<int, double> dealerBustMap{}; // L3 memo: total -> bust chance
-double dealerBust(int total, bool soft = false, bool isRoot = true) {
+// totalSoft is handled by outside code, say if total ALREADY summed with an Ace 11.
+double dealerBust(int total, bool totalIsSoft, bool nextAceSoftIfTotalSoft, bool isRoot = true) {
     if (isRoot)
         dealerBustMap.clear();
     if (total > 21)
@@ -393,15 +394,18 @@ double dealerBust(int total, bool soft = false, bool isRoot = true) {
     // otherwise, dealer must hit.
     double totalRun = 0, bustRun = 0;
     vector<int> canHit{};
+
+    bool nextTotalCanSoft = (totalIsSoft && nextAceSoftIfTotalSoft);
+
     for (int i = 1; i <= 13; i++) {  // 10 bcs max card val is 10. todo: ace 11. 11..13 is J Q K
         int val = (i > 10) ? 10 : i; // J Q K.  will reuse cardValue later
 
         bool willBust = (val + total > 21);
-        if (soft)
+        if (nextTotalCanSoft)
             willBust &= (val + total + ACE_BONUS > 21); // ace PULLED counted as 11. warning: outside logic must validate soft validity; total param alone cannot encode Ace status.
         if (willBust)
             bustRun += 1;
-        else if (soft && !willBust)
+        else if (nextTotalCanSoft && !willBust)
             canHit.push_back(val + total + ACE_BONUS);
         else
             canHit.push_back(val + total); // non-bust card gets a "exploding die reroll"
@@ -409,7 +413,7 @@ double dealerBust(int total, bool soft = false, bool isRoot = true) {
     }
     // keep total run, DO NOT SUM MORE. any "zeroed" run which si preusmed succesful, we check AGAIN. like, b4, bustRun of value 4 is 0, but after fiddling, it turns out to be 0.65.. then just plus that in the probqability calc.
     for (auto &nextTotal : canHit) {
-        double dealerBustWithNewTotal = dealerBust(nextTotal, false, false); // ace  used up for the 11, so it wnsures the the used here is the only one provided prev "total" correctly keeps track of Ace. never soft false becoming true, as we do not know dealer inv here
+        double dealerBustWithNewTotal = dealerBust(nextTotal, !nextTotalCanSoft, nextAceSoftIfTotalSoft, false); // ace  used up for the 11, so it wnsures the the used here is the only one provided prev "total" correctly keeps track of Ace. never soft false becoming true, as we do not know dealer inv here
         if (dealerBustWithNewTotal < 0)
             continue; // assume good-mannered for now
         bustRun += dealerBustWithNewTotal;
