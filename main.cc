@@ -375,8 +375,6 @@ void startRound() {
 
 long long askedCount[32] = {0}; // askedCount[t] = times dealerBust(t) was called (L2)
 
-// curr total -> show the chance of bust rn IF DELEAR HIT NEXT
-// naive ver
 double dealerBust(int total) {
     if (total > 21)
         return 1; // == 21 is checkable and not bust, bcs we need it for recursive call. actual gameplay will handle 21. dealer must bust over 21
@@ -404,6 +402,7 @@ double dealerBust(int total) {
         if (dealerBustWithNewTotal < 0)
             continue; // assume good-mannered for now
         bustRun += dealerBustWithNewTotal;
+        askedCount++; // for recursive call count. assume root call is uncounted
     }
     return bustRun / totalRun;
 }
