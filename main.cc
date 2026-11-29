@@ -375,6 +375,7 @@ void startRound() {
 
 vector<long long> askedCount(22, 0); // askedCount[t] = times dealerBust(t) was called (L2)
 
+unordered_map<int, double> dealerBustMap{}; // L3 memo: total -> bust chance
 double dealerBust(int total) {
 
     if (total > 21)
