@@ -402,8 +402,8 @@ double dealerBust(int total, bool softHand, bool isRoot = true) {
     double totalRun = 0, bustRun = 0;
     vector<int> canHit{};
 
-    for (int i = 1; i <= 13; i++) {  // 10 bcs max card val is 10. todo: ace 11. 11..13 is J Q K
-        int val = (i > 10) ? 10 : i; // J Q K.  will reuse cardValue later
+    for (int i = 1; i <= 13; (i++ && totalRun++)) { // 11..13 is J Q K
+        int val = (i > 10) ? 10 : i;                // J Q K.  will reuse cardValue later
 
         bool willBust = (val + total > 21);
         bool hardHand = !softHand;
@@ -420,7 +420,6 @@ double dealerBust(int total, bool softHand, bool isRoot = true) {
             canHit.push_back(encode((val + ACE_BONUS) + total, softHand /*keep state of hand*/));
         else
             canHit.push_back(encode(val + total, softHand /*keep state of hand*/)); // non-bust card gets a "exploding die reroll"
-        totalRun += 1;
     }
 
     // keep totalRun from now on, DO NOT DOUBLE-SUM. any seemingly successful run, we check AGAIN. ex: bustRun of value 4 is 0, but after fiddling, it turns out to be 0.65... then just plus that in the probability calc.
