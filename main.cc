@@ -373,6 +373,8 @@ void startRound() {
     eval();
 }
 
+long long askedCount[32] = {0}; // askedCount[t] = times dealerBust(t) was called (L2)
+
 // curr total -> show the chance of bust rn IF DELEAR HIT NEXT
 // naive ver
 double dealerBust(int total) {
