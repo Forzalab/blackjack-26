@@ -376,12 +376,15 @@ void startRound() {
 long long askedCount[32] = {0}; // askedCount[t] = times dealerBust(t) was called (L2)
 
 double dealerBust(int total) {
+
     if (total > 21)
         return 1; // == 21 is checkable and not bust, bcs we need it for recursive call. actual gameplay will handle 21. dealer must bust over 21
     else if (total < 2)
         return -1;
     else if (total >= 17 && total <= 21)
         return 0; // dealer must stand over 16. w/o this dealer bust even if he plays till heat death of universe
+
+    askedCount[total]++; // for recursive call count. assume root call is uncounted
 
     // otherwise, dealer must hit.
     double totalRun = 0, bustRun = 0;
@@ -402,9 +405,14 @@ double dealerBust(int total) {
         if (dealerBustWithNewTotal < 0)
             continue; // assume good-mannered for now
         bustRun += dealerBustWithNewTotal;
-        askedCount++; // for recursive call count. assume root call is uncounted
     }
     return bustRun / totalRun;
+}
+
+void printAskedCount() {
+    for (int i = 2; i <= 21; i++) { // over 16 or udner 2 is rejected, memoized via fixed retval
+        cout << "dealerBust(" << i << ") called " << askedCount[i] << " times" << endl;
+    }
 }
 
 int main() {
