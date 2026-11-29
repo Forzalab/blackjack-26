@@ -375,11 +375,16 @@ void startRound() {
 
 vector<long long> askedCount(64, 0); // max val encoding 6 bits
 
-unordered_map<int, double> dealerBustMap{}; // L3 memo: total -> bust chance
-// int is the ID: which is 5 bits of total followed by softAceUsed which is one bit.
-// totalSoft is handled by outside code, say if total ALREADY summed with an Ace 11.
-double dealerBust(int total, bool softAceUsed, bool isRoot = true) {
-    int lookupId = (total << 5) + (int)softAceUsed;
+unordered_map<int, double> dealerBustMap{}; // 6 bit total-softHand -> bust chance
+
+double dealerBust(int total, bool softHand, bool isRoot = true) {
+    auto encode = [](int i, bool b) -> int { return (i << 1) + (int)b; };
+    auto decode = [](int encoded, bool pairLoc) -> int {
+        return (pairLoc) ? (encoded % 2) : (encoded >> 1); // loc 1, loc 0
+    };
+    int lookupId = encode(total, softHand);
+
+    // base case using cosntant - "backtrack" below this section instead
     if (isRoot)
         dealerBustMap.clear();
     if (total > 21)
@@ -397,29 +402,34 @@ double dealerBust(int total, bool softAceUsed, bool isRoot = true) {
     double totalRun = 0, bustRun = 0;
     vector<int> canHit{};
 
-    bool temp = softAceUsed;
-
     for (int i = 1; i <= 13; i++) {  // 10 bcs max card val is 10. todo: ace 11. 11..13 is J Q K
         int val = (i > 10) ? 10 : i; // J Q K.  will reuse cardValue later
 
         bool willBust = (val + total > 21);
-        bool aceSoftInUse = (!softAceUsed && i == 1);
+        bool hardHand = !softHand;
+        bool canSqueezeAnElevenIn = !willBust && (val + total + ACE_BONUS < 21);
 
-        if (aceSoftInUse)
-            willBust &= (val + total + ACE_BONUS > 21); // ace PULLED counted as 11. warning: outside logic must validate soft validity; total param alone cannot encode Ace status.
-        if (willBust)
+        // willBust on hand hardness change. ONLY ONE TOTAL FOR ACE IS TRACKED
+        if (i != 1)
+            continue;
+        if (willBust && softHand)
+            canHit.push_back(encode(val + (total - ACE_BONUS), hardHand)); // ace used up for the 11, so it ensures the one used here is the only one provided prev "total" correctly keeps track of Ace. never soft false becoming true, as we do not know dealer inv here
+        else if (willBust && hardHand)
             bustRun += 1;
-        else if (aceSoftInUse) {
-            canHit.push_back(val + total + ACE_BONUS);
-            temp = true;
-        } else
-            canHit.push_back(val + total); // non-bust card gets a "exploding die reroll"
+        else if (canSqueezeAnElevenIn)
+            canHit.push_back(encode((val + ACE_BONUS) + total, softHand /*keep state of hand*/));
+        else
+            canHit.push_back(encode(val + total, softHand /*keep state of hand*/)); // non-bust card gets a "exploding die reroll"
         totalRun += 1;
     }
-    // keep total run, DO NOT SUM MORE. any "zeroed" run which is presumed successful, we check AGAIN. like, before, bustRun of value 4 is 0, but after fiddling, it turns out to be 0.65... then just plus that in the probability calc.
-    softAceUsed = temp;
-    for (auto &nextTotal : canHit) {
-        double dealerBustWithNewTotal = dealerBust(nextTotal, softAceUsed, false); // ace used up for the 11, so it ensures the one used here is the only one provided prev "total" correctly keeps track of Ace. never soft false becoming true, as we do not know dealer inv here
+
+    // keep totalRun from now on, DO NOT DOUBLE-SUM. any seemingly successful run, we check AGAIN. ex: bustRun of value 4 is 0, but after fiddling, it turns out to be 0.65... then just plus that in the probability calc.
+
+    // do not do magic brnahcing logic in the loop below
+    for (auto &encodedTotal : canHit) {
+        int newTotal = decode(encodedTotal, 0);
+        bool nextSoftHand = decode(encodedTotal, 1);
+        double dealerBustWithNewTotal = dealerBust(nextTotal, nextSoftHand, false);
         if (dealerBustWithNewTotal < 0)
             continue; // assume good-mannered for now
         bustRun += dealerBustWithNewTotal;
