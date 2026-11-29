@@ -1,5 +1,6 @@
 #include "bits/stdc++.h"
 #include "draw.h"
+#include "strategy.h"
 using namespace std; // for teamates ease of use!!!!!!
 
 const int BLACKJACK        = 21;
@@ -86,6 +87,24 @@ int handTotal(const Actor& a) {
     }
     if (hasAce && sum + ACE_BONUS <= BLACKJACK) sum += ACE_BONUS;
     return sum;
+}
+
+// in: an actor -> out: true if an ace is counting as 11 right now
+bool isSoft(const Actor& a) {
+    int low = 0;
+    bool hasAce = false;
+    for (const Card& c : a.cards) {
+        low += cardValue(c);
+        if (c.rank == Rank::Ace) hasAce = true;
+    }
+    return hasAce && low + ACE_BONUS <= BLACKJACK;
+}
+
+// in: nothing -> out: dealer face-up card value for the strategy table (2..10, ace = 11)
+int upcardValue() {
+    for (const Card& c : dealer().cards)
+        if (c.faceUp) return c.rank == Rank::Ace ? 11 : cardValue(c);
+    return 10;  // never: dealer always shows one card
 }
 
 // in: an actor -> out: true if the dealer still has a face-down card
@@ -213,10 +232,11 @@ char askHitOrStand() {
 bool askYesNo() {
     string line;
     while (1) {
-        std::cout << "Draw BRIDGES or play again? [y] [n] [b]ridges ";
+        std::cout << "Draw BRIDGES or play again? [y] [n] [b]ridges [t]able ";
         if (!std::getline(std::cin, line)) return false;    // input closed: quit
         if (!line.empty() && line[0] == 'y') return true;
         if (!line.empty() && line[0] == 'n') return false;
+        if (!line.empty() && line[0] == 't') printStrategyTable();
         if (!line.empty() && line[0] == 'b') {
             // much mroe helpful msg this way
             try { drawBridges(); }
@@ -310,6 +330,7 @@ void playerTurn() {
     Actor& p = actors[current->actorIndex];
     showTable();
     cout << "bust chance is " << bustChance(p) * 100 << "%" << endl;
+    cout << "[lamp] " << hintLine(handTotal(p), isSoft(p), upcardValue()) << endl;
     if (askHitOrStand() == 'h') {
         draw(p, true);
         if (handTotal(p) > BLACKJACK) { p.busted = true; p.done = true; }
