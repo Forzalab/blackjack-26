@@ -376,8 +376,10 @@ void startRound() {
 vector<long long> askedCount(22, 0); // askedCount[t] = times dealerBust(t) was called (L2)
 
 unordered_map<int, double> dealerBustMap{}; // L3 memo: total -> bust chance
+// int is the ID: which is 5 bits of total follwoed by softAceUsed which is one bit.
 // totalSoft is handled by outside code, say if total ALREADY summed with an Ace 11.
-double dealerBust(int total, bool totalIsSoft, bool nextAceSoftIfTotalSoft, bool isRoot = true) {
+double dealerBust(int total, bool softAceUsed) {
+    int lookupId = total << 5 + (int)softAceUsed;
     if (isRoot)
         dealerBustMap.clear();
     if (total > 21)
@@ -386,40 +388,41 @@ double dealerBust(int total, bool totalIsSoft, bool nextAceSoftIfTotalSoft, bool
         return -1;
     else if (total >= 17 && total <= 21)
         return 0; // dealer must stand over 16. w/o this dealer bust even if he plays till heat death of universe
-    else if (dealerBustMap.count(total))
-        return dealerBustMap.at(total); // memoissë
+    else if (dealerBustMap.count(lookupId))
+        return dealerBustMap.at(lookupId); // memoissë
 
-    askedCount[total]++; // for recursive call count. assume root call is uncounted
+    askedCount[lookupId]++; // for recursive call count. assume root call is uncounted
 
     // otherwise, dealer must hit.
     double totalRun = 0, bustRun = 0;
     vector<int> canHit{};
 
-    bool nextTotalCanSoft = (totalIsSoft && nextAceSoftIfTotalSoft);
-
     for (int i = 1; i <= 13; i++) {  // 10 bcs max card val is 10. todo: ace 11. 11..13 is J Q K
         int val = (i > 10) ? 10 : i; // J Q K.  will reuse cardValue later
 
         bool willBust = (val + total > 21);
-        if (nextTotalCanSoft)
+        bool aceSoftInUse = (!softAceUsed && i == 1);
+
+        if (aceSoftInUse)
             willBust &= (val + total + ACE_BONUS > 21); // ace PULLED counted as 11. warning: outside logic must validate soft validity; total param alone cannot encode Ace status.
         if (willBust)
             bustRun += 1;
-        else if (nextTotalCanSoft && !willBust)
+        else if (aceSoftInUse) {
             canHit.push_back(val + total + ACE_BONUS);
-        else
+            softAceUsed = true;
+        } else
             canHit.push_back(val + total); // non-bust card gets a "exploding die reroll"
         totalRun += 1;
     }
     // keep total run, DO NOT SUM MORE. any "zeroed" run which si preusmed succesful, we check AGAIN. like, b4, bustRun of value 4 is 0, but after fiddling, it turns out to be 0.65.. then just plus that in the probqability calc.
     for (auto &nextTotal : canHit) {
-        double dealerBustWithNewTotal = dealerBust(nextTotal, !nextTotalCanSoft, nextAceSoftIfTotalSoft, false); // ace  used up for the 11, so it wnsures the the used here is the only one provided prev "total" correctly keeps track of Ace. never soft false becoming true, as we do not know dealer inv here
+        double dealerBustWithNewTotal = dealerBust(nextTotal, softAceUsed); // ace  used up for the 11, so it wnsures the the used here is the only one provided prev "total" correctly keeps track of Ace. never soft false becoming true, as we do not know dealer inv here
         if (dealerBustWithNewTotal < 0)
             continue; // assume good-mannered for now
         bustRun += dealerBustWithNewTotal;
     }
     double bustChance = bustRun / totalRun;
-    dealerBustMap.insert(make_pair(total, bustChance));
+    dealerBustMap.insert(make_pair(lookupId, bustChance));
     return bustChance;
 }
 
