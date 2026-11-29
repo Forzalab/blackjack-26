@@ -377,10 +377,13 @@ void startRound() {
 // naive ver
 double dealerBust(int total) {
     if (total > 21)
-        return 1; // == 21 is checkable and not bust, bcs we need it for recursive call
+        return 1; // == 21 is checkable and not bust, bcs we need it for recursive call. dealer must bust over 21
     else if (total < 2)
         return -1;
-    /*else if (total >= 17 && total < 21) */ // should cont until hit 21
+    else if (total >= 17 && total < 21)
+        return 0; // dealer must stand over 16. w/o this dealer bust even if he plays till heat death of universe
+
+    // otherwise, dealer must hit.
     double totalRun = 0, bustRun = 0;
     vector<int> canHit{};
     for (int i = 1; i <= 13; i++) {  // 10 bcs max card val is 10. todo: ace 11. 11..13 is J Q K
