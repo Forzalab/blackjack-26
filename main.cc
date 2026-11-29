@@ -410,7 +410,7 @@ double dealerBust(int total) {
         bustRun += dealerBustWithNewTotal;
     }
     double bustChance = bustRun / totalRun;
-    dealerBustMap.insert(make_pair(insert, bustChance));
+    dealerBustMap.insert(make_pair(total, bustChance));
     return bustChance;
 }
 
