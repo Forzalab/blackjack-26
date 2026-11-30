@@ -503,6 +503,36 @@ void printAskedCount() {
 }
 
 
+unordered_map<int, double> playerHitMap{};
+double hitScore(int playerTotal, Hand playerHand, int dealerUpCard, bool isRoot = true) {
+    if (isRoot) playerHitMap.clear();
+    int encoded = encode(playerTotal, playerHand); // omits dealer card encoding bcs it stays constant on a recursive tree traversal.
+    if (playerHitMap.count(encoded))
+        return playerHitMap.at(encoded);
+    else if (playerTotal > 21) return -1;
+    else if (playerTotal < 2) return -1;
+    double score = 0, totalRun = 0;
+    for (int i = 1; i <= 13; i++) {
+        int card = i;
+        if (card > 10) card = 10;
+        int newTotal = playerTotal + card;
+        Hand newPlayerHand = playerHand;
+        if (playerHand == Hand::softHand && newTotal > 21) {
+            newTotal -= ACE_BONUS;
+            newPlayerHand = Hand::hardHand;
+        }
+        else if (playerHand == Hand::hardHand && newTotal <= 21 && card == 1 && newTotal + ACE_BONUS <= 21) {
+            newTotal += ACE_BONUS;
+            newPlayerHand = Hand::softHand;
+        }
+        double standScoreNew = standScore(newTotal, dealerUpCard); // after a hit branch, u just stand.
+        double hitScoreNew = hitScore(newTotal, newPlayerHand, dealerUpCard, false);
+        score += max(standScoreNew, hitScoreNew); // assume greedy max.
+        totalRun++;
+    }
+    playerHitMap.insert(make_pair(encoded, score/totalRun));
+    return score/totalRun;
+}
 
 int main() {
     srand(time(NULL));
