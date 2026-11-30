@@ -530,21 +530,19 @@ double dealerEnd(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool
         dealerBustMap.clear(); // no async use, so one umap for 2 diff function is fine - they run seq
 
     bool dealerBusted = currentTotal > 21;
-    bool dealerStood = currentTotal >= 17 && currentTotal <= 21;
+    bool dealerStopped = currentTotal >= 17; // bust will catch >21 case FIRST anw
     bool totalMatchesTarget = currentTotal == stopAtHand;
-    bool totalDoesntMatchTarget = currentTotal != stopAtHand;
 
     bool inModeBust = stopAtHand == DealerHand::bust;
     bool inModeNotBust = stopAtHand != DealerHand::bust;
 
-    bool canTerminateTruthy = (dealerBusted && inModeBust)                             // base case at bust in bust mode
-                              || (dealerStood && inModeNotBust && totalMatchesTarget); // base case: total match in non-bust mode
-    bool canTerminate = (dealerBusted && inModeBust) || dealerStood;
+    bool goalReached = (inModeBust)                              // base case at bust in bust mode
+                       || (inModeNotBust && totalMatchesTarget); // base case: total match in non-bust mode
 
     if (dealerBustMap.count(lookupId))
         return dealerBustMap.at(lookupId); // mem-mœi-së
-    else if (canTerminate)
-        return canTerminateTruthy;
+    else if (dealerStopped)
+        return goalReached;
 
     // otherwise, dealer must hit
     double totalRun = 0, matchRun = 0;
@@ -566,7 +564,7 @@ double dealerEnd(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool
             canHit.push_back(encode((cardValue + ACE_BONUS) + currentTotal, Hand::softHand));
         else
             canHit.push_back(encode(cardValue + currentTotal, currentHand)); // non-bust card gets a "exploding die reroll"
-        // if gonna bust, still count, but terminate at leaf
+        // if gonna bust -> dont continue counting
 
         totalRun += 1;
     }
