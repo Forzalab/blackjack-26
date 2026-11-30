@@ -522,6 +522,66 @@ double dealerEndChance(int currentTotal, Hand currentHand, DealerHand stopAtHand
         return -1; // compiler shush
 }
 
+double dealerEnd(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool isRoot = true) {
+    int lookupId = encode(currentTotal, currentHand);
+
+    // base case using constant - "backtrack" shall run below this if-section instead
+    if (isRoot)
+        dealerBustMap.clear(); // no async use, so one umap for 2 diff function is fine - they run seq
+
+    bool dealerBusted = currentTotal > 21;
+    bool dealerStood = currentTotal >= 17 && currentTotal <= 21;
+    bool totalMatchesTarget = currentTotal == stopAtHand;
+    bool totalDoesntMatchTarget = currentTotal != stopAtHand;
+
+    bool inModeBust = stopAtHand == DealerHand::bust;
+    bool inModeNotBust = stopAtHand != DealerHand::bust;
+
+    bool canTerminateTruthy = (dealerBusted && inModeBust)                             // base case at bust in bust mode
+                              || (dealerStood && inModeNotBust && totalMatchesTarget); // base case: total match in non-bust mode
+    bool canTerminate = (dealerBusted && inModeBust) || dealerStood;
+
+    if (dealerBustMap.count(lookupId))
+        return dealerBustMap.at(lookupId); // mem-mœi-së
+    else if (canTerminate)
+        return canTerminateTruthy;
+
+    // otherwise, dealer must hit
+    double totalRun = 0, matchRun = 0;
+    vector<int> canHit{};
+
+    for (int i = 1; i <= 13; i++) { // 11..13 is J Q K
+        int cardValue = (i > 10) ? 10 : i;
+        bool willBust = (cardValue + currentTotal > 21);
+        bool elevenWillBust = (cardValue + currentTotal + ACE_BONUS > 21);
+        bool isAce = (i == 1);
+        bool isHardHand = (currentHand == Hand::hardHand);
+        bool isSoftHand = (currentHand == Hand::softHand);
+        bool canSqueezeAnElevenIn = !willBust && isAce && isHardHand && !elevenWillBust;
+        bool aceElevenShouldRetractNow = willBust && isSoftHand;
+
+        if (aceElevenShouldRetractNow)
+            canHit.push_back(encode(cardValue + (currentTotal - ACE_BONUS), Hand::hardHand));
+        else if (canSqueezeAnElevenIn)
+            canHit.push_back(encode((cardValue + ACE_BONUS) + currentTotal, Hand::softHand));
+        else
+            canHit.push_back(encode(cardValue + currentTotal, currentHand)); // non-bust card gets a "exploding die reroll"
+        // if gonna bust, still count, but terminate at leaf
+
+        totalRun += 1;
+    }
+
+    for (auto &encodedTotal : canHit) {
+        int nextTotal = decode(encodedTotal, 0);
+        Hand nextHand = static_cast<Hand>(decode(encodedTotal, 1));
+        matchRun += dealerEnd(nextTotal, nextHand, stopAtHand, false);
+    }
+
+    double matchChance = matchRun / totalRun;
+    dealerBustMap.insert(make_pair(lookupId, matchChance));
+    return matchChance;
+}
+
 void printAskedCount() {
     for (int i = 2; i <= 21; i++) { // over 16 or udner 2 is rejected, memoized via fixed retval
         cout << "dealerBust(" << i << ") called " << askedCount[i] << " times" << endl;
