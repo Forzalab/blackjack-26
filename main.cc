@@ -456,6 +456,7 @@ double dealerEnd(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool
 // bustChance: prob bust if player hit (one card)
 // standScore: $$$ avg if player stand (P(win) - P(lose))
 // hitScore:   $$$ avg if player hit (then keep playing smart)
+// standChance = 0 and is meaningless to compute, since you can never stand on a bust (>21). ur fate when standing is effectively decided by dealerEnd().
 
 void printAskedCount() {
     for (int i = 2; i <= 21; i++) { // over 16 or udner 2 is rejected, memoized via fixed retval
