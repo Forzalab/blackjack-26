@@ -462,7 +462,7 @@ double dealerNonBust(int currentTotal, Hand currentHand, DealerHand stopAtHand, 
     if (isRoot)
         dealerBustMap.clear(); // no async use, so one umap for 2 diff function is fine - they run seq
 
-    if (currentTotal != stopAtHand && currentHand >= 17)
+    if (currentTotal != stopAtHand && currentTotal >= 17) // hand rule
         return 0;
     else if (currentTotal < 2)
         return -1;
@@ -479,22 +479,23 @@ double dealerNonBust(int currentTotal, Hand currentHand, DealerHand stopAtHand, 
 
     for (int i = 1; i <= 13; (i++ && totalRun++)) { // 11..13 is J Q K
         // bust here is defiend as going PAST target
-        int cardValue = (i > 10) ? 10 : i;
-        bool willBust = (cardValue + currentTotal > stopAtHand);
+        int cardValue = (i > 10) ? 10 : i; // J Q K.  will reuse cardValue later
+        bool willBust = (cardValue + currentTotal > 21);
         bool isAce = (i == 1);
         bool isHardHand = (currentHand == Hand::hardHand);
         bool isSoftHand = (currentHand == Hand::softHand);
-        bool elevenWillBust = (cardValue + currentTotal + ACE_BONUS > stopAtHand);
+        bool elevenWillBust = (cardValue + currentTotal + ACE_BONUS > 21);
         bool canSqueezeAnElevenIn = !willBust && isAce && isHardHand && !elevenWillBust;
         bool aceElevenShouldRetractNow = willBust && isSoftHand;
         bool bustForReal = willBust && isHardHand;
 
         if (aceElevenShouldRetractNow)
-            canHit.push_back(encode(cardValue + (currentTotal - ACE_BONUS), Hand::hardHand));
+            canHit.push_back(encode(cardValue + (currentTotal - ACE_BONUS), Hand::hardHand)); // ace used up for the 11, so it ensures the one used here is the only one provided prev "currentTotal" correctly keeps track of Ace. never soft false becoming true, as we do not know dealer inv here
         else if (canSqueezeAnElevenIn)
             canHit.push_back(encode((cardValue + ACE_BONUS) + currentTotal, Hand::softHand));
         else if (!bustForReal)
-            canHit.push_back(encode(cardValue + currentTotal, currentHand));
+            canHit.push_back(encode(cardValue + currentTotal, currentHand)); // non-bust card gets a "exploding die reroll"
+
         // if gonna bust -> dont count
     }
 
