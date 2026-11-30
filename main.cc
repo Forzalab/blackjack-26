@@ -385,6 +385,13 @@ enum DealerHand : int { card17 = 17,
                         card20,
                         card21,
                         bust };
+// utility func feels lamdba-y
+auto encode = [](int i, Hand h) -> int {
+    return (i << 1) + (int)h;
+};
+auto decode = [](int encoded, bool pairLoc) -> int {
+    return (pairLoc) ? (encoded % 2) : (encoded >> 1); // loc 1, loc 0
+};
 
 double dealerBust(int currentTotal, Hand currentHand, bool isRoot = true) {
     int lookupId = encode(currentTotal, currentHand);
