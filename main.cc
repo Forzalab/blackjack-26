@@ -386,7 +386,7 @@ enum DealerHand : int { card17 = 17,
                         card21,
                         bust };
 
-double dealerFinal(int currentTotal, Hand currentHand, DealerHand stopAtHand = DealerHand::bust, bool isRoot = true) {
+double dealerBust(int currentTotal, Hand currentHand, bool isRoot = true) {
     auto encode = [](int i, Hand h) -> int { return (i << 1) + (int)h; };
     auto decode = [](int encoded, bool pairLoc) -> int {
         return (pairLoc) ? (encoded % 2) : (encoded >> 1); // loc 1, loc 0
@@ -397,14 +397,11 @@ double dealerFinal(int currentTotal, Hand currentHand, DealerHand stopAtHand = D
     if (isRoot)
         dealerBustMap.clear();
 
-    if (currentTotal == stopAtHand && stopAtHand != DealerHand::bust)
-        return 1;
-
-    if (currentTotal > 21 && stopAtHand == DealerHand::bust)
+    if (currentTotal > 21)
         return 1; // == 21 is checkable and not bust, bcs we need it for recursive call. actual gameplay will handle 21. dealer must bust over 21
     else if (currentTotal < 2)
         return -1;
-    else if (currentTotal >= 17 && currentTotal <= 21 && stopAtHand == DealerHand::bust)
+    else if (currentTotal >= 17 && currentTotal <= 21)
         return 0; // dealer must stand over 16. w/o this dealer bust even if he plays till heat death of the universe
     else if (dealerBustMap.count(lookupId))
         return dealerBustMap.at(lookupId); // mem-mœi-së
@@ -445,7 +442,7 @@ double dealerFinal(int currentTotal, Hand currentHand, DealerHand stopAtHand = D
     for (auto &encodedTotal : canHit) {
         int nextTotal = decode(encodedTotal, 0);
         Hand nextHand = static_cast<Hand>(decode(encodedTotal, 1));
-        double dealerFinalWithNextTotal = dealerFinal(nextTotal, nextHand, stopAtHand, false);
+        double dealerFinalWithNextTotal = dealerFinal(nextTotal, nextHand, false);
         if (dealerFinalWithNextTotal < 0)
             continue; // assume good-mannered for now
         bustRun += dealerFinalWithNextTotal;
@@ -453,6 +450,17 @@ double dealerFinal(int currentTotal, Hand currentHand, DealerHand stopAtHand = D
     double bustChance = bustRun / totalRun;
     dealerBustMap.insert(make_pair(lookupId, bustChance));
     return bustChance;
+}
+
+double dealerNonBust(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool isRoot = true) {
+    // :)))))) many wow such empty
+}
+
+double dealerEndChance(int currentTotal, Hand currentHand, DealerHand stopAtHand) {
+    if (stopAtHand == DealerHand::bust)
+        return dealerBust(currentTotal, currentHand, stopAtHand);
+    else if (stopAtHand != DealerHand::bust)
+        return dealerNonBust(currentTotal, currentHand, stopAtHand);
 }
 
 void printAskedCount() {
