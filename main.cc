@@ -470,33 +470,29 @@ double dealerEnd(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool
 // calc P(win) - P(lose) ~ how much u got from a move OVERALL, aka expected value from repeatedly doing that move
 // minus lose, plus win
 double standScore(int playerTotal, int dealerUpCard) {
-    double pWin = 0.0, pLose = 0.0, totalWin = 0.0, totalTie = 0.0, totalLose = 0.0, total = 0.0;
+    double pWin = 0.0, pLose = 0.0;
 
     if (playerTotal > 21)
         return -1;
 
-    // not bust & bust
+    // not bust
     for (int dealerTotal = 17; dealerTotal <= 21; dealerTotal++) {
         total++;
-        int dealerHiddenCard = dealerTotal - dealerUpCard;
-        if (dealerHiddenCard <= 2)
-            continue;
 
-        // bust chance
-        double dealerBustChance = dealerEnd(dealerTotal, Hand::softHand, DealerHand::bust);
+        // assume all we know about TOTAL is dealer's visible card (treating hidden card as undrawn)
+        // then, an ace becomes a soft and the dealerEnd func assumed that Ace to be 11. Other held card is hard bcs we do not have an Ace.
+        Hand assumedHand = (dealerUpCard == 1) ? Hand::softHand : Hand::hardHand;
+        // we just grab the chance THAT the dealer meets the expected total from that upcard
+        double dealerChance = dealerEnd(dealerUpCard, assumedHand, static_cast<DealerHand>(dealerTotal));
 
         if (playerTotal < dealerTotal)
-            totalLose += (1 - dealerBustChance); // dealer didnt bust. if dealer bust, this case fail
-        else if (playerTotal == dealerTotal)
-            totalTie += (1 - dealerBustChance);
+            pLose += dealerChance; // dealer didnt bust. if dealer bust, this case fail
         else
-            totalWin += (1 - dealerBustChance);
-
-        totalWin += dealerBustChance;
+            pWin += dealerChance;
     }
 
-    pWin = totalWin / total;
-    pLose = -(totalLose / total);
+    // bust
+    pWin += dealerEnd(dealerUpCard, DealerHand::bust, static_cast<DealerHand>(dealerTotal));
 
     return pWin - pLose;
 }
@@ -511,6 +507,43 @@ void printAskedCount() {
     for (int i = 2; i <= 21; i++) { // over 16 or udner 2 is rejected, memoized via fixed retval
         cout << "dealerBust(" << i << ") called " << askedCount[i] << " times" << endl;
     }
+}
+
+// only calc what is seen from player side - aka as if player hand calc this probability, WITHOUT peeking at other hidden card
+double bustChance(const Actor &a) {
+    //    if (actor.isDealer) cant happen, the code line 270 ish guards it already
+    set<int> dealt;
+    int currentCardTotal = 0;
+    // get curr player card
+    for (auto card : a.cards) {
+        int id = ((int)card.rank << 2) + (int)card.suit;
+        dealt.insert(id);
+        currentCardTotal += cardValue(card);
+    }
+    // get DEALER visible card, cuz it wont be given to that player
+    // add naively what is SHOWN, cuz every card is unique (one 52-deck for now)
+    for (auto card : dealer().cards) {
+        if (!card.faceUp)
+            continue;
+        int id = ((int)card.rank << 2) + (int)card.suit;
+        dealt.insert(id);
+        currentCardTotal += cardValue(card);
+    }
+
+    // cross check with UNDRAWN card so far
+    // UNDRAWN menas from player POV, so hidden card of delaer and other IS included
+    // bcs this thing is from player POV!!! realism
+    double totalLiveCount = 0, bustLiveCount = 0;
+    for (auto card : ALL_CARDS) {
+        int id = ((int)card.rank << 2) + (int)card.suit;
+        if (dealt.count(id))
+            continue;
+        totalLiveCount++;
+        int nextLiveCard = cardValue(card);
+        int nextTotal = currentCardTotal + nextLiveCard;
+        bustLiveCount += (double)(nextTotal > 21);
+    }
+    return bustLiveCount / totalLiveCount;
 }
 
 int main() {
