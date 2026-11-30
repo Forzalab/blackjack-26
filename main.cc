@@ -536,7 +536,7 @@ double dealerEnd(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool
     bool inModeBust = stopAtHand == DealerHand::bust;
     bool inModeNotBust = stopAtHand != DealerHand::bust;
 
-    bool goalReached = (inModeBust)                              // base case at bust in bust mode
+    bool goalReached = (inModeBust && dealerBusted)              // base case at bust in bust mode
                        || (inModeNotBust && totalMatchesTarget); // base case: total match in non-bust mode
 
     if (dealerBustMap.count(lookupId))
