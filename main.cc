@@ -284,25 +284,39 @@ void dealerTurn() {
 }
 
 
-double bustChance(const Actor& a) {
-//    if (actor.isDealer) cant happen, the code line 270 ish guards it already
+// only calc what is seen from player side - aka as if player hand calc this probability, WITHOUT peeking at other hidden card
+double bustChance(const Actor &a) {
+    //    if (actor.isDealer) cant happen, the code line 270 ish guards it already
     set<int> dealt;
     int currentCardTotal = 0;
+    // get curr player card
     for (auto card : a.cards) {
         int id = ((int)card.rank << 2) + (int)card.suit;
         dealt.insert(id);
         currentCardTotal += cardValue(card);
     }
-    double totalLiveCount=0, bustLiveCount=0;
+    // get DEALER visible card, cuz it wont be given to that player but affects bust chance
+    // add naively what is SHOWN, cuz every card is unique (one 52-deck for now)
+    for (auto card : dealer().cards) {
+        if (!card.faceUp)
+            continue;
+        int id = ((int)card.rank << 2) + (int)card.suit;
+        dealt.insert(id);
+    }
+    // cross check with UNDRAWN card so far
+    // UNDRAWN menas from player POV, so hidden card of delaer and other IS included
+    // bcs this thing is from player POV!!! realism
+    double totalLiveCount = 0, bustLiveCount = 0;
     for (auto card : ALL_CARDS) {
         int id = ((int)card.rank << 2) + (int)card.suit;
-        if (dealt.count(id)) continue;
-        totalLiveCount++;
+        if (dealt.count(id))
+            continue;     // dealt inventory contains ISSUED cards (to dealer and to player), so we only check with all UNDRAWN cards for the bust math
+        totalLiveCount++; // only undrawn gets counted
         int nextLiveCard = cardValue(card);
         int nextTotal = currentCardTotal + nextLiveCard;
         bustLiveCount += (double)(nextTotal > 21);
     }
-	return bustLiveCount / totalLiveCount;
+    return bustLiveCount / totalLiveCount;
 }
 
 // in: nothing -> out: player hit or stood; pointer advanced if done; then eval()
@@ -371,6 +385,153 @@ void startRound() {
     newRound();
     deal();
     eval();
+}
+
+vector<long long> askedCount(64, 0); // max val encoding 6 bits
+
+unordered_map<int, double> dealerBustMap{}; // 6 bit total-softHand -> bust chance
+
+enum Hand : bool { softHand = 0,
+                   hardHand = 1 };
+enum DealerHand : int { card17 = 17,
+                        card18,
+                        card19,
+                        card20,
+                        card21,
+                        bust };
+// utility func feels lamdba-y
+auto encode = [](int i, Hand h) -> int {
+    return (i << 1) + (int)h;
+};
+auto decode = [](int encoded, bool pairLoc) -> int {
+    return (pairLoc) ? (encoded % 2) : (encoded >> 1); // loc 1, loc 0
+};
+
+double dealerEnd(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool isRoot = true) {
+    int lookupId = encode(currentTotal, currentHand);
+
+    // base case using constant - "backtrack" shall run below this if-section instead
+    if (isRoot)
+        dealerBustMap.clear(); // no async use, so one umap for 2 diff function is fine - they run seq
+
+    bool dealerBusted = currentTotal > 21;
+    bool dealerStopped = currentTotal >= 17; // bust will catch >21 case FIRST anw
+    bool totalMatchesTarget = currentTotal == stopAtHand;
+
+    bool inModeBust = stopAtHand == DealerHand::bust;
+    bool inModeNotBust = stopAtHand != DealerHand::bust;
+
+    bool goalReached = (inModeBust && dealerBusted)              // base case at bust in bust mode
+                       || (inModeNotBust && totalMatchesTarget); // base case: total match in non-bust mode
+
+    if (dealerBustMap.count(lookupId))
+        return dealerBustMap.at(lookupId); // mem-mœi-së
+    else if (dealerStopped)
+        return goalReached;
+
+    // otherwise, dealer must hit
+    double totalRun = 0, matchRun = 0;
+    vector<int> canHit{};
+
+    for (int i = 1; i <= 13; i++) { // 11..13 is J Q K
+        int cardValue = (i > 10) ? 10 : i;
+        bool willBust = (cardValue + currentTotal > 21);
+        bool elevenWillBust = (cardValue + currentTotal + ACE_BONUS > 21);
+        bool isAce = (i == 1);
+        bool isHardHand = (currentHand == Hand::hardHand);
+        bool isSoftHand = (currentHand == Hand::softHand);
+        bool canSqueezeAnElevenIn = !willBust && isAce && isHardHand && !elevenWillBust;
+        bool aceElevenShouldRetractNow = willBust && isSoftHand;
+
+        if (aceElevenShouldRetractNow)
+            canHit.push_back(encode(cardValue + (currentTotal - ACE_BONUS), Hand::hardHand));
+        else if (canSqueezeAnElevenIn)
+            canHit.push_back(encode((cardValue + ACE_BONUS) + currentTotal, Hand::softHand));
+        else
+            canHit.push_back(encode(cardValue + currentTotal, currentHand)); // non-bust card gets a "exploding die reroll"
+        // if gonna bust -> dont continue counting
+
+        totalRun += 1;
+    }
+
+    for (auto &encodedTotal : canHit) {
+        int nextTotal = decode(encodedTotal, 0);
+        Hand nextHand = static_cast<Hand>(decode(encodedTotal, 1));
+        matchRun += dealerEnd(nextTotal, nextHand, stopAtHand, false);
+    }
+
+    double matchChance = matchRun / totalRun;
+    dealerBustMap.insert(make_pair(lookupId, matchChance));
+    return matchChance;
+}
+
+// calc P(win) - P(lose) ~ how much u got from a move OVERALL, aka expected value from repeatedly doing that move
+// minus lose, plus win
+double standScore(int playerTotal, int dealerUpCard) {
+    double pWin = 0.0, pLose = 0.0;
+
+    if (playerTotal > 21)
+        return -1;
+
+    // not bust
+    for (int dealerTotal = 17; dealerTotal <= 22 /* 22 is all bust cases */; dealerTotal++) {
+        // assume all we know about TOTAL is dealer's visible card (treating hidden card as undrawn)
+        // then, an ace becomes a soft and the dealerEnd func assumed that Ace to be 11. Other held card is hard bcs we do not have an Ace.
+        Hand assumedHand = (dealerUpCard == 1) ? Hand::softHand : Hand::hardHand;
+        dealerUpCard = (dealerUpCard == 1) ? 11 : dealerUpCard; // Ace 11 soft for dealerEnd
+        // we just grab the chance THAT the dealer meets the expected total from that upcard
+        double dealerChance = dealerEnd(dealerUpCard, assumedHand, static_cast<DealerHand>(dealerTotal));
+        if (dealerTotal == 22 || playerTotal > dealerTotal)
+            pWin += dealerChance;
+        else if (playerTotal < dealerTotal)
+            pLose += dealerChance; // dealer didnt bust. if dealer bust, this case fail
+    }
+
+    return pWin - pLose;
+}
+
+// METRICS GLOSSARY
+// bustChance: prob bust if player hit (one card)
+// standScore: $$$ avg if player stand (P(win) - P(lose))
+// hitScore:   $$$ avg if player hit (then keep playing smart)
+// standChance = 0 and is meaningless to compute, since you can never stand on a bust (>21). ur fate when standing is effectively decided by dealerEnd().
+
+void printAskedCount() {
+    for (int i = 2; i <= 21; i++) { // over 16 or udner 2 is rejected, memoized via fixed retval
+        cout << "dealerBust(" << i << ") called " << askedCount[i] << " times" << endl;
+    }
+}
+
+
+unordered_map<int, double> playerHitMap{};
+double hitScore(int playerTotal, Hand playerHand, int dealerUpCard, bool isRoot = true) {
+    if (isRoot) playerHitMap.clear();
+    int encoded = encode(playerTotal, playerHand); // omits dealer card encoding bcs it stays constant on a recursive tree traversal.
+    if (playerHitMap.count(encoded))
+        return playerHitMap.at(encoded);
+    else if (playerTotal > 21) return -1;
+    else if (playerTotal < 2) return -1;
+    double score = 0, totalRun = 0;
+    for (int i = 1; i <= 13; i++) {
+        int card = i;
+        if (card > 10) card = 10;
+        int newTotal = playerTotal + card;
+        Hand newPlayerHand = playerHand;
+        if (playerHand == Hand::softHand && newTotal > 21) {
+            newTotal -= ACE_BONUS;
+            newPlayerHand = Hand::hardHand;
+        }
+        else if (playerHand == Hand::hardHand && newTotal <= 21 && card == 1 && newTotal + ACE_BONUS <= 21) {
+            newTotal += ACE_BONUS;
+            newPlayerHand = Hand::softHand;
+        }
+        double standScoreNew = standScore(newTotal, dealerUpCard); // after a hit branch, u just stand.
+        double hitScoreNew = hitScore(newTotal, newPlayerHand, dealerUpCard, false);
+        score += max(standScoreNew, hitScoreNew); // assume greedy max.
+        totalRun++;
+    }
+    playerHitMap.insert(make_pair(encoded, score/totalRun));
+    return score/totalRun;
 }
 
 int main() {
