@@ -306,7 +306,7 @@ double bustChance(const Actor &a) {
     }
 
     // cross check with UNDRAWN card so far
-    // UNDRAWN menas from player POV, so hidden cqrd of delaer and other IS included
+    // UNDRAWN menas from player POV, so hidden card of delaer and other IS included
     // bcs this thing is from player POV!!! realism
     double totalLiveCount = 0, bustLiveCount = 0;
     for (auto card : ALL_CARDS) {
@@ -503,79 +503,6 @@ void printAskedCount() {
     }
 }
 
-// only calc what is seen from player side - aka as if player hand calc this probability, WITHOUT peeking at other hidden card
-double bustChance(const Actor &a) {
-    //    if (actor.isDealer) cant happen, the code line 270 ish guards it already
-    set<int> dealt;
-    int currentCardTotal = 0;
-    // get curr player card
-    for (auto card : a.cards) {
-        int id = ((int)card.rank << 2) + (int)card.suit;
-        dealt.insert(id);
-        currentCardTotal += cardValue(card);
-    }
-    // get DEALER visible card, cuz it wont be given to that player
-    // add naively what is SHOWN, cuz every card is unique (one 52-deck for now)
-    for (auto card : dealer().cards) {
-        if (!card.faceUp)
-            continue;
-        int id = ((int)card.rank << 2) + (int)card.suit;
-        dealt.insert(id);
-        currentCardTotal += cardValue(card);
-    }
-
-    // cross check with UNDRAWN card so far
-    // UNDRAWN menas from player POV, so hidden card of delaer and other IS included
-    // bcs this thing is from player POV!!! realism
-    double totalLiveCount = 0, bustLiveCount = 0;
-    for (auto card : ALL_CARDS) {
-        int id = ((int)card.rank << 2) + (int)card.suit;
-        if (dealt.count(id))
-            continue;
-        totalLiveCount++;
-        int nextLiveCard = cardValue(card);
-        int nextTotal = currentCardTotal + nextLiveCard;
-        bustLiveCount += (double)(nextTotal > 21);
-    }
-    return bustLiveCount / totalLiveCount;
-}
-
-// only calc what is seen from player side - aka as if player hand calc this probability, WITHOUT peeking at other hidden card
-double bustChance(const Actor &a) {
-    //    if (actor.isDealer) cant happen, the code line 270 ish guards it already
-    set<int> dealt;
-    int currentCardTotal = 0;
-    // get curr player card
-    for (auto card : a.cards) {
-        int id = ((int)card.rank << 2) + (int)card.suit;
-        dealt.insert(id);
-        currentCardTotal += cardValue(card);
-    }
-    // get DEALER visible card, cuz it wont be given to that player
-    // add naively what is SHOWN, cuz every card is unique (one 52-deck for now)
-    for (auto card : dealer().cards) {
-        if (!card.faceUp)
-            continue;
-        int id = ((int)card.rank << 2) + (int)card.suit;
-        dealt.insert(id);
-        currentCardTotal += cardValue(card);
-    }
-
-    // cross check with UNDRAWN card so far
-    // UNDRAWN menas from player POV, so hidden card of delaer and other IS included
-    // bcs this thing is from player POV!!! realism
-    double totalLiveCount = 0, bustLiveCount = 0;
-    for (auto card : ALL_CARDS) {
-        int id = ((int)card.rank << 2) + (int)card.suit;
-        if (dealt.count(id))
-            continue;
-        totalLiveCount++;
-        int nextLiveCard = cardValue(card);
-        int nextTotal = currentCardTotal + nextLiveCard;
-        bustLiveCount += (double)(nextTotal > 21);
-    }
-    return bustLiveCount / totalLiveCount;
-}
 
 int main() {
     srand(time(NULL));
