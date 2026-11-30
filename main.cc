@@ -387,10 +387,6 @@ enum DealerHand : int { card17 = 17,
                         bust };
 
 double dealerBust(int currentTotal, Hand currentHand, bool isRoot = true) {
-    auto encode = [](int i, Hand h) -> int { return (i << 1) + (int)h; };
-    auto decode = [](int encoded, bool pairLoc) -> int {
-        return (pairLoc) ? (encoded % 2) : (encoded >> 1); // loc 1, loc 0
-    };
     int lookupId = encode(currentTotal, currentHand);
 
     // base case using cosntant - "backtrack" shall run below this if-section instead
@@ -442,7 +438,7 @@ double dealerBust(int currentTotal, Hand currentHand, bool isRoot = true) {
     for (auto &encodedTotal : canHit) {
         int nextTotal = decode(encodedTotal, 0);
         Hand nextHand = static_cast<Hand>(decode(encodedTotal, 1));
-        double dealerFinalWithNextTotal = dealerFinal(nextTotal, nextHand, false);
+        double dealerFinalWithNextTotal = dealerBust(nextTotal, nextHand, false);
         if (dealerFinalWithNextTotal < 0)
             continue; // assume good-mannered for now
         bustRun += dealerFinalWithNextTotal;
@@ -452,15 +448,70 @@ double dealerBust(int currentTotal, Hand currentHand, bool isRoot = true) {
     return bustChance;
 }
 
+// never run bust case, so naive if-checks is OK
 double dealerNonBust(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool isRoot = true) {
-    // :)))))) many wow such empty
+    int lookupId = encode(currentTotal, currentHand);
+
+    if (isRoot)
+        dealerBustMap.clear(); // no async use, so one umap for 2 diff function is fine - they run seq
+
+    if (currentTotal != stopAtHand && currentHand >= 17)
+        return 0;
+    else if (currentTotal < 2)
+        return -1;
+    else if (currentTotal == stopAtHand)
+        return 1;
+    else if (dealerBustMap.count(lookupId))
+        return dealerBustMap.at(lookupId); // mem-mœi-së
+    // else: the dealer still hit, cont below
+
+    askedCount[lookupId]++;
+
+    double totalRun = 0, matchRun = 0;
+    vector<int> canHit{};
+
+    for (int i = 1; i <= 13; (i++ && totalRun++)) { // 11..13 is J Q K
+        // bust here is defiend as going PAST target
+        int cardValue = (i > 10) ? 10 : i;
+        bool willBust = (cardValue + currentTotal > stopAtHand);
+        bool isAce = (i == 1);
+        bool isHardHand = (currentHand == Hand::hardHand);
+        bool isSoftHand = (currentHand == Hand::softHand);
+        bool elevenWillBust = (cardValue + currentTotal + ACE_BONUS > stopAtHand);
+        bool canSqueezeAnElevenIn = !willBust && isAce && isHardHand && !elevenWillBust;
+        bool aceElevenShouldRetractNow = willBust && isSoftHand;
+        bool bustForReal = willBust && isHardHand;
+
+        if (aceElevenShouldRetractNow)
+            canHit.push_back(encode(cardValue + (currentTotal - ACE_BONUS), Hand::hardHand));
+        else if (canSqueezeAnElevenIn)
+            canHit.push_back(encode((cardValue + ACE_BONUS) + currentTotal, Hand::softHand));
+        else if (!bustForReal)
+            canHit.push_back(encode(cardValue + currentTotal, currentHand));
+        // if gonna bust -> dont count
+    }
+
+    for (auto &encodedTotal : canHit) {
+        int nextTotal = decode(encodedTotal, 0);
+        Hand nextHand = static_cast<Hand>(decode(encodedTotal, 1));
+        double dealerFinalWithNextTotal = dealerNonBust(nextTotal, nextHand, stopAtHand, false);
+        if (dealerFinalWithNextTotal < 0)
+            continue;
+        matchRun += dealerFinalWithNextTotal;
+    }
+
+    double bustChance = matchRun / totalRun;
+    dealerBustMap.insert(make_pair(lookupId, bustChance));
+    return bustChance;
 }
 
 double dealerEndChance(int currentTotal, Hand currentHand, DealerHand stopAtHand) {
     if (stopAtHand == DealerHand::bust)
-        return dealerBust(currentTotal, currentHand, stopAtHand);
+        return dealerBust(currentTotal, currentHand);
     else if (stopAtHand != DealerHand::bust)
         return dealerNonBust(currentTotal, currentHand, stopAtHand);
+    else
+        return -1; // compiler shush
 }
 
 void printAskedCount() {
