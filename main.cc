@@ -480,12 +480,13 @@ double standScore(int playerTotal, int dealerUpCard) {
         // assume all we know about TOTAL is dealer's visible card (treating hidden card as undrawn)
         // then, an ace becomes a soft and the dealerEnd func assumed that Ace to be 11. Other held card is hard bcs we do not have an Ace.
         Hand assumedHand = (dealerUpCard == 1) ? Hand::softHand : Hand::hardHand;
+        dealerUpCard = (dealerUpCard == 1) ? 11 : dealerUpCard; // Ace 11 soft for dealerEnd
         // we just grab the chance THAT the dealer meets the expected total from that upcard
         double dealerChance = dealerEnd(dealerUpCard, assumedHand, static_cast<DealerHand>(dealerTotal));
-        if (playerTotal < dealerTotal)
-            pLose += dealerChance; // dealer didnt bust. if dealer bust, this case fail
-        else if (playerTotal > dealerTotal || dealerTotal == 22)
+        if (dealerTotal == 22 || playerTotal > dealerTotal)
             pWin += dealerChance;
+        else if (playerTotal < dealerTotal)
+            pLose += dealerChance; // dealer didnt bust. if dealer bust, this case fail
     }
 
     return pWin - pLose;
@@ -503,6 +504,41 @@ void printAskedCount() {
     }
 }
 
+
+// only calc what is seen from player side - aka as if player hand calc this probability, WITHOUT peeking at other hidden card
+double bustChance(const Actor &a) {
+    //    if (actor.isDealer) cant happen, the code line 270 ish guards it already
+    set<int> dealt;
+    int currentCardTotal = 0;
+    // get curr player card
+    for (auto card : a.cards) {
+        int id = ((int)card.rank << 2) + (int)card.suit;
+        dealt.insert(id);
+        currentCardTotal += cardValue(card);
+    }
+    // get DEALER visible card, cuz it wont be given to that player but affects bust chance
+    // add naively what is SHOWN, cuz every card is unique (one 52-deck for now)
+    for (auto card : dealer().cards) {
+        if (!card.faceUp)
+            continue;
+        int id = ((int)card.rank << 2) + (int)card.suit;
+        dealt.insert(id);
+    }
+    // cross check with UNDRAWN card so far
+    // UNDRAWN menas from player POV, so hidden card of delaer and other IS included
+    // bcs this thing is from player POV!!! realism
+    double totalLiveCount = 0, bustLiveCount = 0;
+    for (auto card : ALL_CARDS) {
+        int id = ((int)card.rank << 2) + (int)card.suit;
+        if (dealt.count(id))
+            continue;     // dealt inventory contains ISSUED cards (to dealer and to player), so we only check with all UNDRAWN cards for the bust math
+        totalLiveCount++; // only undrawn gets counted
+        int nextLiveCard = cardValue(card);
+        int nextTotal = currentCardTotal + nextLiveCard;
+        bustLiveCount += (double)(nextTotal > 21);
+    }
+    return bustLiveCount / totalLiveCount;
+}
 
 int main() {
     srand(time(NULL));
