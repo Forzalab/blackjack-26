@@ -284,26 +284,41 @@ void dealerTurn() {
 }
 
 
-// bustChance: prob player busts if player hits ONE more card (real deck, game display)
-double bustChance(const Actor& a) {
-//    if (actor.isDealer) cant happen, the code line 270 ish guards it already
+// only calc what is seen from player side - aka as if player hand calc this probability, WITHOUT peeking at other hidden card
+double bustChance(const Actor &a) {
+    //    if (actor.isDealer) cant happen, the code line 270 ish guards it already
     set<int> dealt;
     int currentCardTotal = 0;
+    // get curr player card
     for (auto card : a.cards) {
         int id = ((int)card.rank << 2) + (int)card.suit;
         dealt.insert(id);
         currentCardTotal += cardValue(card);
     }
-    double totalLiveCount=0, bustLiveCount=0;
+    // get DEALER visible card, cuz it wont be given to that player
+    // add naively what is SHOWN, cuz every card is unique (one 52-deck for now)
+    for (auto card : dealer().cards) {
+        if (!card.faceUp)
+            continue;
+        int id = ((int)card.rank << 2) + (int)card.suit;
+        dealt.insert(id);
+        currentCardTotal += cardValue(card);
+    }
+
+    // cross check with UNDRAWN card so far
+    // UNDRAWN menas from player POV, so hidden cqrd of delaer and other IS included
+    // bcs this thing is from player POV!!! realism
+    double totalLiveCount = 0, bustLiveCount = 0;
     for (auto card : ALL_CARDS) {
         int id = ((int)card.rank << 2) + (int)card.suit;
-        if (dealt.count(id)) continue;
+        if (dealt.count(id))
+            continue;
         totalLiveCount++;
         int nextLiveCard = cardValue(card);
         int nextTotal = currentCardTotal + nextLiveCard;
         bustLiveCount += (double)(nextTotal > 21);
     }
-	return bustLiveCount / totalLiveCount;
+    return bustLiveCount / totalLiveCount;
 }
 
 // in: nothing -> out: player hit or stood; pointer advanced if done; then eval()
@@ -450,6 +465,40 @@ double dealerEnd(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool
     double matchChance = matchRun / totalRun;
     dealerBustMap.insert(make_pair(lookupId, matchChance));
     return matchChance;
+}
+
+// calc P(win) - P(lose) ~ how much u got from a move OVERALL, aka expected value from repeatedly doing that move
+// minus lose, plus win
+double standScore(int playerTotal, int dealerUpCard) {
+    double pWin = 0.0, pLose = 0.0, totalWin = 0.0, totalTie = 0.0, totalLose = 0.0, total = 0.0;
+
+    if (playerTotal > 21)
+        return -1;
+
+    // not bust & bust
+    for (int dealerTotal = 17; dealerTotal <= 21; dealerTotal++) {
+        total++;
+        int dealerHiddenCard = dealerTotal - dealerUpCard;
+        if (dealerHiddenCard <= 2)
+            continue;
+
+        // bust chance
+        double dealerBustChance = dealerEnd(dealerTotal, Hand::softHand, DealerHand::bust);
+
+        if (playerTotal < dealerTotal)
+            totalLose += (1 - dealerBustChance); // dealer didnt bust. if dealer bust, this case fail
+        else if (playerTotal == dealerTotal)
+            totalTie += (1 - dealerBustChance);
+        else
+            totalWin += (1 - dealerBustChance);
+
+        totalWin += dealerBustChance;
+    }
+
+    pWin = totalWin / total;
+    pLose = -(totalLose / total);
+
+    return pWin - pLose;
 }
 
 // METRICS GLOSSARY
