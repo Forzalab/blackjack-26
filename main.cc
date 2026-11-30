@@ -284,6 +284,7 @@ void dealerTurn() {
 }
 
 
+// bustChance: prob player busts if player hits ONE more card (real deck, game display)
 double bustChance(const Actor& a) {
 //    if (actor.isDealer) cant happen, the code line 270 ish guards it already
     set<int> dealt;
@@ -450,6 +451,11 @@ double dealerEnd(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool
     dealerBustMap.insert(make_pair(lookupId, matchChance));
     return matchChance;
 }
+
+// METRICS GLOSSARY
+// bustChance: prob bust if player hit (one card)
+// standScore: $$$ avg if player stand (P(win) - P(lose))
+// hitScore:   $$$ avg if player hit (then keep playing smart)
 
 void printAskedCount() {
     for (int i = 2; i <= 21; i++) { // over 16 or udner 2 is rejected, memoized via fixed retval
