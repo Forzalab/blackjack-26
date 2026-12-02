@@ -520,6 +520,15 @@ auto decode = [](int encoded, bool pairLoc) -> int {
     return (pairLoc) ? (encoded % 2) : (encoded >> 1); // loc 1, loc 0
 };
 
+// MARKOV CHAIN + BIG-O (Tony)
+// dealerEnd state/node is determined by current total and hand. except when dealer hand busts (>21)
+// or stands (17<=x<=21), we always move to the next state (ace up, ace down, or none, together with
+// new cards -> total up and hand changes).
+// dealerEnd only needs current total+hand to calc its value, so whatever card that leads to its
+// current state doesnt matter (FSM like).
+// Big-O: both dealerEnd and hitScore have (21-2+1) * 2 ~= 40 states, each state invokes exactly 13 cards,
+// each adds one memoized recursive call -> 40 * 13 work total = O(1) for fixed blackjack rules
+// (O(n) if the 21 ceiling were a variable n). without the memo, the function has exponential runtime (13^depth).
 double dealerEnd(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool isRoot = true) {
     int lookupId = encode(currentTotal, currentHand);
 
