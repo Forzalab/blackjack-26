@@ -53,6 +53,87 @@ std::mt19937 rng{std::random_device{}()};
 void eval();                              // forward declarations (tail calls)
 void startRound();
 
+// ---------- casino: chips, colour, jokes ----------
+const string RED    = "\033[31m";
+const string GREEN  = "\033[32m";
+const string YELLOW = "\033[33m";
+const string CYAN   = "\033[36m";
+const string RESET  = "\033[0m";
+
+const int START_CHIPS = 100;
+const int MIN_BET     = 5;
+int bankroll = START_CHIPS;   // player's chips, carried across rounds
+int bet      = 0;             // this round's bet, set in startRound()
+
+const map<int,string> BET_JOKES = {
+    {10, "Tiny bet: even the chips are checking couch cushions."},
+    {25, "Small bet: the deck has requested a snack."},
+    {50, "Medium bet: one chip just learned your middle name."},
+    {100, "Large bet: the dealer's eyebrows are sweating gravy."},
+    {INT_MAX, "Sell-my-house bet: the raccoon council demands paperwork."}
+};
+
+const vector<string> HIT_JOKES = {
+    "HIT. The deck says it has a surprise and poor judgment.",
+    "HIT. Summon another card from the cardboard dimension.",
+    "HIT. Your chips are chanting for more rectangles.",
+    "HIT. The dealer is three raccoons and they smell fear.",
+    "HIT. Ask the deck for wisdom; it will provide nonsense.",
+    "HIT. Destiny is knocking, probably with a baseball bat."
+};
+
+const vector<string> STAND_JOKES = {
+    "STAND. Your hand is full enough to qualify as luggage.",
+    "STAND. The deck has feelings, and you have hurt them enough.",
+    "STAND. Freeze now before your luck grows extra elbows.",
+    "STAND. Even the chips agree, and they are tiny tyrants.",
+    "STAND. The raccoon dealer has run out of pockets.",
+    "STAND. Your cards are perfect-ish, which is legally enough."
+};
+
+const vector<string> WIN_JOKES = {
+    "WIN. You beat the dealer and possibly several raccoons.",
+    "WIN. Your cards formed a tiny parade and won the trophy.",
+    "WIN. The chips are applauding with their flat little hands.",
+    "WIN. Victory tastes like cardboard and suspicious gravy.",
+    "WIN. The deck admits you were right, but hates admitting it.",
+    "WIN. You conquered blackjack; your couch remains unconquered."
+};
+
+const vector<string> LOSE_JOKES = {
+    "LOSE. Your hand fell apart like a nervous sandwich.",
+    "LOSE. The dealer won, and the raccoons are unbearable.",
+    "LOSE. Your chips have entered witness protection.",
+    "LOSE. The deck says sorry, but it is clearly smirking.",
+    "LOSE. Your strategy has been politely eaten by a turnip.",
+    "LOSE. Blackjack has defeated you with mathematics and cardboard."
+};
+
+const vector<string> PUSH_JOKES = {
+    "PUSH. Tie game; your bet returns wearing a tiny mustache.",
+    "PUSH. Nobody wins, so the chips are forming a committee.",
+    "PUSH. The cards shrugged so hard they became a tie.",
+    "PUSH. Your bet returns, confused but financially intact."
+};
+
+const vector<string> BROKE_JOKES = {
+    "BROKE. No chips left; the raccoons repossessed your optimism.",
+    "BROKE. Game over. Your wallet is now a decorative envelope.",
+    "BROKE. The chips have fled to start a small government.",
+    "BROKE. You are chipless, luckless, and suspiciously rectangular."
+};
+
+// in: a joke list -> out: one random line from it
+string pickJoke(const vector<string>& jokes) {
+    uniform_int_distribution<int> dist(0, (int)jokes.size() - 1);
+    return jokes[dist(rng)];
+}
+
+string paint(const string& text, const string& colour);   // casino fns live above main()
+int askBet();
+void payout(int result);
+string hintLine(const Actor& p);
+
 // ---------- tiny helpers ----------
 // in: rank and suit -> out: a face-up Card
 Card makeCard(Rank rank, Suit suit) { return Card{rank, suit, true}; }
@@ -228,18 +309,24 @@ bool askYesNo() {
 // ---------- end of round ----------
 // in: nothing -> out: round restarted on 'y', otherwise the game just ends
 void playAgain() {
+    if (bankroll < MIN_BET) {                                   // broke: game over
+        cout << paint(pickJoke(BROKE_JOKES), RED) << endl;
+        return;
+    }
     if (askYesNo()) startRound();
 }
 
 // in: winner's name and reason -> out: result printed, then playAgain()
 void win(const std::string& winner, const std::string& reason) {
     std::cout << "\n*** " << winner << " wins: " << reason << " ***\n";
+    payout(winner == actors.front().name ? 1 : -1);            // M1: one player
     playAgain();
 }
 
 // in: reason -> out: "push" printed, then playAgain()
 void push(const std::string& reason) {
     std::cout << "\n*** Push (tie): " << reason << " ***\n";
+    payout(0);
     playAgain();
 }
 
@@ -324,6 +411,7 @@ void playerTurn() {
     Actor& p = actors[current->actorIndex];
     showTable();
     cout << "bust chance is " << bustChance(p) * 100 << "%" << endl;
+    cout << hintLine(p);
     if (askHitOrStand() == 'h') {
         draw(p, true);
         if (handTotal(p) > BLACKJACK) { p.busted = true; p.done = true; }
@@ -383,6 +471,7 @@ void eval() {
 // in: nothing -> out: a fresh round dealt and the FSM started
 void startRound() {
     newRound();
+    bet = askBet();
     deal();
     eval();
 }
@@ -532,6 +621,70 @@ double hitScore(int playerTotal, Hand playerHand, int dealerUpCard, bool isRoot 
     }
     playerHitMap.insert(make_pair(encoded, score/totalRun));
     return score/totalRun;
+}
+
+// ---------- casino fns (Tony) ----------
+// color text thru ansi
+string paint(const string& text, const string& colour) {
+    return colour + text + RESET;
+}
+
+// bet prompting
+int askBet() {
+    int _bet{};
+    bool cinGood = false;
+    do {
+        cout << "How much to bet? (min $" << MIN_BET << ", you have $" << bankroll << " left) ";
+        cinGood = static_cast<bool>(cin >> _bet);
+        if (!cinGood) cout << paint("Numbers only, champ.", CYAN) << endl;
+        else if (_bet > bankroll) { cinGood = false; cout << paint("We ain't no lender, bet smaller pls.", CYAN) << endl; }
+        else if (_bet < MIN_BET)  { cinGood = false; cout << paint("Come on, bet more. The casino needs your money.", CYAN) << endl; }
+        cin.clear(); // clear buff
+        cin.ignore(42069, '\n'); // "jump" to next newline for reading
+    } while (!cinGood /* todo: fortify all input, kerney loves to test input for some reason */);
+
+    // if i hit 20 -> 30 -> 40, i bet 29, 30 is the activated msg
+    for (const auto& e : BET_JOKES) {
+        if (_bet < e.first) { cout << paint(e.second, YELLOW) << endl; break; }
+    }
+    return _bet; // glob `bet` assigned in startRound()
+}
+
+void payout(int result) {
+    bankroll += result * bet;
+    if (result == 1)       cout << paint(pickJoke(WIN_JOKES), GREEN) << endl;
+    else if (result == -1) cout << paint(pickJoke(LOSE_JOKES), RED) << endl;
+    else                   cout << paint(pickJoke(PUSH_JOKES), YELLOW) << endl;
+    cout << "Bankroll: $" << bankroll << endl;
+}
+
+// ONLY valid during playerTurn, cuz then the dealer only have one face up & one face down.
+int dealerUpValue() {
+    for (const auto& card : dealer().cards) {
+        if (card.faceUp) {
+            return (cardValue(card) <= 10) ? cardValue(card) : 1;
+        }
+    }
+    return 0; // bogus value!
+}
+
+Hand handType(const Actor& p) {
+    int aceAmt = 0, cardValSum = 0;
+    for (const auto& card : p.cards) {
+        if (card.rank == Rank::Ace) aceAmt++;
+        cardValSum += cardValue(card); // assuming no eleven Ace for this loop
+    }
+    return (aceAmt >= 1 && cardValSum < 22 && cardValSum + ACE_BONUS < 22) ? Hand::softHand : Hand::hardHand; // onyl thig deciding hand is the "sum" hititng a 21 ceilig or not
+}
+
+// tip hint, based on the hit-stand table
+// KNOWN LIMIT: dealer ace column is off (standScore mutates dealerUpCard)
+string hintLine(const Actor& p) {
+    auto hitScr = hitScore(handTotal(p), handType(p), dealerUpValue());
+    auto standScr = standScore(handTotal(p), dealerUpValue());
+    if (hitScr >= standScr)
+        return paint("Tip: ", YELLOW) + paint(pickJoke(HIT_JOKES), GREEN) + "\n";
+    return paint("Tip: ", YELLOW) + paint(pickJoke(STAND_JOKES), RED) + "\n";
 }
 
 int main() {
