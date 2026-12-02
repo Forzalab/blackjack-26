@@ -526,9 +526,11 @@ auto decode = [](int encoded, bool pairLoc) -> int {
 // new cards -> total up and hand changes).
 // dealerEnd only needs current total+hand to calc its value, so whatever card that leads to its
 // current state doesnt matter (FSM like).
-// Big-O: both dealerEnd and hitScore have (21-2+1) * 2 ~= 40 states, each state invokes exactly 13 cards,
-// each adds one memoized recursive call -> 40 * 13 work total = O(1) for fixed blackjack rules
-// (O(n) if the 21 ceiling were a variable n). without the memo, the function has exponential runtime (13^depth).
+// Big-O: count states x work per state (DP, not Master theorem: a card shrinks the problem by subtraction, not a factor).
+// With fixed rules, both functions take constant time: <= (21-2+1) * 2 ~= 40 states, 13 cards each -> O(1).
+// With cap n and the dealer standing four below it, one memoized dealer search takes O(n) time.
+// The player search (hitScore) repeats that dealer work (standScore) across O(n) player states -> O(n^2) as written.
+// Without the memo: up to 13^depth calls (depth <= ~20 draws, every ace counted as 1).
 double dealerEnd(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool isRoot = true) {
     int lookupId = encode(currentTotal, currentHand);
 
