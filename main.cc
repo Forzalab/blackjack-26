@@ -291,8 +291,11 @@ char askHitOrStand() {
     char c;
     for (;;) {
         std::cout << "Hit or stand? (h/s): ";
-        if (!(cin >> c)) return 's';                        // input closed: stand
-        if (c == 'h' || c == 's') return c;
+        bool cinGood = static_cast<bool>(cin >> c);
+        if (cin.eof()) return 's';                          // input closed: stand
+        cin.clear();                                        // clear buff
+        cin.ignore(42069, '\n');                            // "jump" to next newline for reading
+        if (cinGood && (c == 'h' || c == 's')) return c;
     }
 }
 
@@ -301,7 +304,11 @@ bool askYesNo() {
     char c;
     while (1) {
         std::cout << "Draw BRIDGES or play again? [y] [n] [b]ridges ";
-        if (!(cin >> c)) return false;                      // input closed: quit
+        bool cinGood = static_cast<bool>(cin >> c);
+        if (cin.eof()) return false;                        // input closed: quit
+        cin.clear();                                        // clear buff
+        cin.ignore(42069, '\n');                            // "jump" to next newline for reading
+        if (!cinGood) continue;
         if (c == 'y') return true;
         if (c == 'n') return false;
         if (c == 'b') {
@@ -420,13 +427,12 @@ void playerTurn() {
     cout << hintLine(p);
     char choice;
     if (autoMode) {
-        int dealerCardWeSee = dealerUpValue();
-        int myTotal = handTotal(p);
-        double moneyIfIHit   = hitScore(myTotal, handType(p), dealerCardWeSee);
-        double moneyIfIStand = standScore(myTotal, dealerCardWeSee);
-        bool hittingIsBetter = (moneyIfIHit >= moneyIfIStand);
-        choice = hittingIsBetter ? 'h' : 's';
-        cout << "Auto picks: " << (hittingIsBetter ? "HIT" : "STAND") << endl;
+        int dealerCardUp = dealerUpValue();
+        double hitGain   = hitScore(handTotal(p), handType(p), dealerCardUp);
+        double standGain = standScore(handTotal(p), dealerCardUp);
+        bool betterToHit = (hitGain >= standGain);
+        choice = betterToHit ? 'h' : 's';
+        cout << "Auto picks: " << (betterToHit ? "HIT" : "STAND") << endl;
     } else {
         choice = askHitOrStand();
     }
@@ -654,6 +660,7 @@ int askBet() {
     do {
         cout << "How much to bet? (min $" << MIN_BET << ", you have $" << bankroll << " left) ";
         cinGood = static_cast<bool>(cin >> _bet);
+        if (cin.eof()) exit(0);                       // input closed: quit the game
         if (!cinGood) cout << paint("Numbers only, champ.", CYAN) << endl;
         else if (_bet > bankroll) { cinGood = false; cout << paint("We ain't no lender, bet smaller pls.", CYAN) << endl; }
         else if (_bet < MIN_BET)  { cinGood = false; cout << paint("Come on, bet more. The casino needs your money.", CYAN) << endl; }
@@ -713,6 +720,9 @@ int main() {
     char c; bool status = false;
     do {
         status = static_cast<bool>(cin >> c);
+        if (cin.eof()) break;                           // input closed: auto stays off
+        cin.clear();                                    // clear buff
+        cin.ignore(42069, '\n');                        // "jump" to next newline for reading
         if (c == 'y') autoMode = true;
         else if (c == 'n') autoMode = false;
     } while (!status);
