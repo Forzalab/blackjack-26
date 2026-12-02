@@ -64,6 +64,7 @@ const int START_CHIPS = 100;
 const int MIN_BET     = 5;
 int bankroll = START_CHIPS;   // player's chips, carried across rounds
 int bet      = 0;             // this round's bet, set in startRound()
+bool autoMode = false;        // true: the game picks hit/stand using the DP scores
 
 const map<int,string> BET_JOKES = {
     {10, "Tiny bet: even the chips are checking couch cushions."},
@@ -133,6 +134,11 @@ string paint(const string& text, const string& colour);   // casino fns live abo
 int askBet();
 void payout(int result);
 string hintLine(const Actor& p);
+int dealerUpValue();
+enum Hand : bool;                               // defined with the DP code below
+Hand handType(const Actor& p);
+double standScore(int playerTotal, int dealerUpCard);
+double hitScore(int playerTotal, Hand playerHand, int dealerUpCard, bool isRoot = true);
 
 // ---------- tiny helpers ----------
 // in: rank and suit -> out: a face-up Card
@@ -282,23 +288,23 @@ void showTable() {
 // ---------- input ----------
 // in: nothing -> out: 'h' or 's' typed by the player (asks again if invalid)
 char askHitOrStand() {
-    std::string line;
+    char c;
     for (;;) {
         std::cout << "Hit or stand? (h/s): ";
-        if (!std::getline(std::cin, line)) return 's';      // input closed: stand
-        if (!line.empty() && (line[0] == 'h' || line[0] == 's')) return line[0];
+        if (!(cin >> c)) return 's';                        // input closed: stand
+        if (c == 'h' || c == 's') return c;
     }
 }
 
 // in: nothing -> out: true for 'y', false for 'n' (asks again if invalid)
 bool askYesNo() {
-    string line;
+    char c;
     while (1) {
         std::cout << "Draw BRIDGES or play again? [y] [n] [b]ridges ";
-        if (!std::getline(std::cin, line)) return false;    // input closed: quit
-        if (!line.empty() && line[0] == 'y') return true;
-        if (!line.empty() && line[0] == 'n') return false;
-        if (!line.empty() && line[0] == 'b') {
+        if (!(cin >> c)) return false;                      // input closed: quit
+        if (c == 'y') return true;
+        if (c == 'n') return false;
+        if (c == 'b') {
             // much mroe helpful msg this way
             try { drawBridges(); }
             catch (const string& e) { cerr << "BRIDGES: " << e << endl; }
@@ -412,7 +418,19 @@ void playerTurn() {
     showTable();
     cout << "bust chance is " << bustChance(p) * 100 << "%" << endl;
     cout << hintLine(p);
-    if (askHitOrStand() == 'h') {
+    char choice;
+    if (autoMode) {
+        int dealerCardWeSee = dealerUpValue();
+        int myTotal = handTotal(p);
+        double moneyIfIHit   = hitScore(myTotal, handType(p), dealerCardWeSee);
+        double moneyIfIStand = standScore(myTotal, dealerCardWeSee);
+        bool hittingIsBetter = (moneyIfIHit >= moneyIfIStand);
+        choice = hittingIsBetter ? 'h' : 's';
+        cout << "Auto picks: " << (hittingIsBetter ? "HIT" : "STAND") << endl;
+    } else {
+        choice = askHitOrStand();
+    }
+    if (choice == 'h') {
         draw(p, true);
         if (handTotal(p) > BLACKJACK) { p.busted = true; p.done = true; }
     } else {
@@ -593,7 +611,7 @@ void printAskedCount() {
 
 
 unordered_map<int, double> playerHitMap{};
-double hitScore(int playerTotal, Hand playerHand, int dealerUpCard, bool isRoot = true) {
+double hitScore(int playerTotal, Hand playerHand, int dealerUpCard, bool isRoot) { // isRoot defaults to true (see forward decl)
     if (isRoot) playerHitMap.clear();
     int encoded = encode(playerTotal, playerHand); // omits dealer card encoding bcs it stays constant on a recursive tree traversal.
     if (playerHitMap.count(encoded))
@@ -691,6 +709,13 @@ int main() {
     srand(time(NULL));
     buildTable();
     buildSeats();
+    cout << "Auto play? (y/n) ";
+    char c; bool status = false;
+    do {
+        status = static_cast<bool>(cin >> c);
+        if (c == 'y') autoMode = true;
+        else if (c == 'n') autoMode = false;
+    } while (!status);
     startRound();
     return 0;
 }
