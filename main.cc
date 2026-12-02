@@ -521,14 +521,11 @@ auto decode = [](int encoded, bool pairLoc) -> int {
 };
 
 // MARKOV CHAIN + BIG-O (Tony)
-// dealerEnd state/node is determined by current total and hand. except when dealer hand busts (>21)
-// or stands (17<=x<=21), we always move to the next state (ace up, ace down, or none, together with
-// new cards -> total up and hand changes).
-// dealerEnd only needs current total+hand to calc its value, so whatever card that leads to its
-// current state doesnt matter (FSM like).
-// Big-O: (21-2+1) * 2 ~= 40 states, work per state: 13 cards -> total cost is 40 * 13, CONSTANT, O(1).
-// both dealerEnd and hitScore: each state invokes exactly 13 cards everytime, each adds one memoized
-// recursive call; without the memo, the function has exponential runtime.
+// dealerEnd state/node is determined by current total and hand. except when dealer hand busts (>21) or stand (17<=x<=21),
+// we always move to the next state (ace up, ace down, or none, together with new cards -> total up and hand changes).
+// dealerEnd only needs current total+hand to calc its value, so whatever card that elads to its current state doesnt matter (FSM like)
+// both dealerEnd and hitScore is O(1) ((21-2+1) * 2 ~= 40 states, * 13 cards = constant) bcs ecah state invokes exactly 13 cards everytime,
+// each add one memoized recursive call; without the memo, function has exponential runtime.
 double dealerEnd(int currentTotal, Hand currentHand, DealerHand stopAtHand, bool isRoot = true) {
     int lookupId = encode(currentTotal, currentHand);
 
