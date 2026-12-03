@@ -172,7 +172,7 @@ void drawBridges() {
     }
     
     drawCard(g, 0, 175, 180, 252, 4);
-    drawFlower(g, 200, 200);
+    drawFlower(g, 200 + 70, 200); // +70 more room from the card
 //    drawGlyph(b);
 
     b.setDataStructure(&g);
