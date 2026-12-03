@@ -769,7 +769,7 @@ string pickNext(const ModelTable& table, const string& phraseKey) {
         bool operator()(const ModelNode& a, const ModelNode& b) const {
             bool aLessThanB;
             // highest occur first / descending sort
-            aLessThanB = (a.ncpCum == 0 && b.ncpCum == 0) ? (a.occurence > b.occurence) : (a.ncpCum > b.ncpCum);
+            aLessThanB = (a.ncpCum == 0 && b.ncpCum == 0) ? (a.occurence > b.occurence) : (a.ncpCum < b.ncpCum); // comp fliped for set comp, bcs set order (incl the sue of lower_bound) ASSUMES a<b comp
             return aLessThanB;
         }
     };
@@ -800,7 +800,7 @@ string pickNext(const ModelTable& table, const string& phraseKey) {
     string nextWord = "<E>";
     if (resultIter != nextWordByCum.end()) nextWord = resultIter->nextWord;
     
-    return nextWord; 
+    return nextWord;
 }
 
 int main() {
