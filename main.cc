@@ -1,5 +1,6 @@
 #include "bits/stdc++.h"
 #include "draw.h"
+#include <termios.h>
 using namespace std; // for teamates ease of use!!!!!!
 
 const int BLACKJACK        = 21;
@@ -83,6 +84,26 @@ int bankroll = START_CHIPS;   // player's chips, carried across rounds
 int bet      = 0;             // this round's bet, set in startRound()
 bool autoMode = false;        // true: the game picks hit/stand using the DP scores
 
+
+// i wish ncurses were here but alas, too late
+struct termios terminalState, terminalStateBackup;
+
+void lockInput() {
+    // get current settings
+    tcgetattr(STDIN_FILENO, &terminalState);
+    // snapshot
+    terminalStateBackup = terminalState;
+    terminalState.c_lflag &= ~ECHO; // stop showing key ... flag
+    tcsetattr(STDIN_FILENO, TCSANOW, &terminalState); // apply
+    terminalState = {};
+}
+
+void releaseInput() {
+    tcflush(STDIN_FILENO, TCIFLUSH); // get rid of unread keys
+    tcsetattr(STDIN_FILENO, TCSANOW, &terminalStateBackup); // apply old backup
+    terminalStateBackup = {};
+}
+
 const map<int,string> BET_JOKES = {
     {10, "Tiny bet: even the chips are checking couch cushions."},
     {25, "Small bet: the deck has requested a snack."},
@@ -145,6 +166,51 @@ const vector<string> BROKE_JOKES = {
 string pickJoke(const vector<string>& jokes) {
     uniform_int_distribution<int> dist(0, (int)jokes.size() - 1);
     return jokes[dist(rng)];
+}
+
+// why c++, why so verbose
+void sleep(int ms) {
+    this_thread::sleep_for(chrono::milliseconds(ms));
+}
+
+const string BEGIN_LINE = "\r";
+const string ERASE_LINE = "\r\033[2K";
+
+void thinkingAnimation(int ms) {
+    cout << endl; // LEAVE A BLANK LINE FOR CURSOR STUFF
+    const vector<string> FRAMES = {"⠋","⠙","⠹","⠸","⠼","⠴","⠦","⠧","⠇","⠏"};
+    const vector<string> THINKING_SLUGS = {
+        "consulting the casino cat...",
+        "asking the deck how it feels...",
+        "counting cards (badly)...",
+        "bribing the RNG with tuna...",
+        "shuffling thoughts, not cards...",
+        "calculating vibes to 3 decimals...",
+        "the house is thinking. the house always wins...",
+        "petting the ace of spades...",
+        "rolling dice in a card game...",
+        "loading 1 GB of meows...",
+        "doing a Markov chain on feelings...",
+        "betting it all on black (a cat)...",
+        "memoizing regret...",
+        "praying to the 52 card gods...",
+        "licking the chips...",
+        "flipping coins...",
+        "monte carlo stimulating...",
+        "folding laundry. wrong game...",
+        "checking if 9 + 10 = 21...",
+    };
+    int frameDelayMs = 160; // how long between each frame
+    int thinkSlugCurrIndex{};
+    for (int i = 0; ms >= 0; i++) {
+        int frameCurrentIndex = i % FRAME.size(); // i is frame period
+        if (i % 7) thinkSlugCurrIndex = rand() % THINKING_SLUG.size(); 
+        cout << BEGIN_LINE << FRAMES[frameCurrentIndex] << color("Dealer", ITALIC) << " is " << color(THINKING_SLUGS[thinkSlugCurrIndex], BOLD); // NEVER NEWLINE THIS
+        cout.flush(); // push animation out now
+        sleep(frameDelayMs);
+        ms -= frameDelayMs;
+        cout << ERASE_LINE;
+    }
 }
 
 string colorText(const string& text, const string& color);   // casino fns live above main()
