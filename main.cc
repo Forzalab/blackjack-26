@@ -1141,10 +1141,9 @@ void streamLine(const string& who, const string& line, const string& color, int 
     cout << colorText(who + ": ", color) << endl;
     stringstream ss(line);
     const string CURSOR = "▇";
-    while (!ss.str().empty()) {
-        string token{};
-        ss >> token;
-        cout << token << CURSOR; // NEVER NEWLINE THIS
+    string token{};
+    while (ss >> token) { // stops when no words left (ss.str() never empties -> was an infinite loop)
+        cout << token << " " << CURSOR; // NEVER NEWLINE THIS
         cout.flush();
         sleep(ms);
         cout << BACKSPACE << " ";
