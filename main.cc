@@ -177,6 +177,7 @@ void sleep(int ms) {
 string colorText(const string& text, const string& color);   // casino fns live above main()
 const string BEGIN_LINE = "\r";
 const string ERASE_LINE = "\r\033[2K";
+const string BACKSPACE = "\b";
 
 void thinkingAnimation(int ms, const string& who, const string& color) {
     cout << endl; // LEAVE A BLANK LINE FOR CURSOR STUFF
@@ -202,11 +203,11 @@ void thinkingAnimation(int ms, const string& who, const string& color) {
         "folding laundry. wrong game...",
         "checking if 9 + 10 = 21...",
     };
-    int frameDelayMs = 320; // how long between each frame
+    int frameDelayMs = 280; // how long between each frame
     int thinkSlugCurrIndex{};
     for (int i = 0; ms >= 0; i++) {
         int frameCurrentIndex = i % FRAMES.size(); // i is frame period
-        if (i % 15 == 0) thinkSlugCurrIndex = rand() % THINKING_SLUGS.size(); 
+        if (i % 9 == 0) thinkSlugCurrIndex = rand() % THINKING_SLUGS.size(); 
         cout << BEGIN_LINE << FRAMES[frameCurrentIndex] << " " << colorText(who, ITALIC) << " is " << colorText(THINKING_SLUGS[thinkSlugCurrIndex], BOLD); // NEVER NEWLINE THIS
         cout.flush(); // push animation out now
         sleep(frameDelayMs);
@@ -473,7 +474,14 @@ void settle() {
 void dealerTurn() {
     Actor& d = dealer();
     if (allPlayersBusted())             d.done = true;      // no need to draw
-    else if (handTotal(d) < DEALER_STAND) draw(d, true);    // puppet: forced hit
+    else if (handTotal(d) < DEALER_STAND) {
+        lockInput();
+        thinkingAnimation(1500, "DEALER", PINK+DIM);
+        string line = chatLine();
+        streamLine("DEALER", line, PINK, 100);
+        releaseInput();
+        draw(d, true);    // puppet: forced hit
+    }
     else                                d.done = true;      // forced stand
     eval();
 }
@@ -522,7 +530,11 @@ void playerTurn() {
     cout << hintLine(p);
     char choice;
     if (autoMode) {
-        thinkingAnimation(3500, "Player", CYAN);
+        lockInput();
+        thinkingAnimation(3500, "PLAYER", CYAN+DIM);
+        string line = chatLine();
+        streamLine("PLAYER", line, CYAN, 100);
+        releaseInput();
         int dealerCardUp = dealerUpValue();
         double hitGain   = hitScore(handTotal(p), handType(p), dealerCardUp);
         double standGain = standScore(handTotal(p), dealerCardUp);
@@ -1027,17 +1039,48 @@ Grid ASCII2Grid(const string& str) {
 
 string Grid2ASCII(const Grid& grid) {}
 
-
+// shorthand
 string chatLine() {
     string startTokens = "<S> <S> <S> <S>";
     return makeLine(table4, table3, startTokens);
 }
 
+// start line blinker
+void blinker(int ms) {
+    cout << endl;
+    int frameDelayMs = 280; // how long between each frame
+    const vector<string> BLINK_FRAMES = {" ","▇"};
+    for (int i = 0; ms >= 0; i++) {
+        int frameCurrentIndex = i % BLINK_FRAMES.size(); // i is frame period
+        cout << BEGIN_LINE << BLINK_FRAMES[frameCurrentIndex]; // NEVER NEWLINE THIS
+        cout.flush(); // push animation out now
+        sleep(frameDelayMs);
+        ms -= frameDelayMs;
+        cout << ERASE_LINE;
+    }    
+}
+
+void streamLine(const string& who, const string& line, const string& color, int ms) {
+    blinker(2500);
+    cout << colorText(who + ": ", color) << endl;
+    stringstream ss(line);
+    const string CURSOR = "▇";
+    while (!ss.str().empty()) {
+        string token{};
+        ss >> token;
+        cout << token << CURSOR; // NEVER NEWLINE THIS
+        cout.flush();
+        sleep(ms);
+        cout << BACKSPACE << " ";
+    }
+    cout << BACKSPACE << endl;
+}
+
 int main() {
     srand(time(NULL));
     showTitle();
-    table3 = getModelTable("m3.model",3);
-    table4 = getModelTable("m4.model",4);
+    table3 = getModelTable("m3.small.model",3);
+    table4 = getModelTable("m4.small.model",4);
     buildTable();
     buildSeats();
     cout << "Auto play? (y/n) ";
