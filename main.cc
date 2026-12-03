@@ -1071,8 +1071,15 @@ void streamLine(const string& who, const string& line, const string& color, int 
 int main() {
     srand(time(NULL));
     showTitle();
-    table3 = getModelTable("m3.small.model",3);
-    table4 = getModelTable("m4.small.model",4);
+    // load the 2 models in a 2nd thread, so the main thread can spin while it waits
+    atomic<bool> modelsLoaded{false};       // atomic: 2 threads touch it
+    thread loader([&]() {
+        table3 = getModelTable("m3.small.model",3);
+        table4 = getModelTable("m4.small.model",4);
+        modelsLoaded = true;
+    });
+    while (!modelsLoaded) thinkingAnimation(500, "WHITEJACK", GOLD); // same spinner, reused
+    loader.join();                          // wait for the thread to fully finish
     buildTable();
     buildSeats();
     cout << "Auto play? (y/n) ";
@@ -1086,5 +1093,7 @@ int main() {
         else if (c == 'n') autoMode = false;
     } while (!status);
     startRound();
+    thinkingAnimation(1500, "WHITEJACK", GOLD); // goodbye spin, same spinner reused
+    cout << endl << colorText("thanks for playing. meow.", GOLD) << endl;
     return 0;
 }
