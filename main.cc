@@ -53,8 +53,8 @@ std::mt19937 rng{std::random_device{}()};
 void eval();                              // forward declarations (tail calls)
 void startRound();
 
-// ---------- casino: chips, colour, jokes ----------
-// 256-colour ANSI: "\033[38;5;Nm" sets text colour N (0..255)
+// ---------- casino: chips, color, jokes ----------
+// 256-color ANSI: "\033[38;5;Nm" sets text color N (0..255)
 const string RED    = "\033[38;5;203m";  // soft red
 const string GREEN  = "\033[38;5;78m";   // felt green
 const string YELLOW = "\033[38;5;220m";  // warm yellow
@@ -147,7 +147,7 @@ string pickJoke(const vector<string>& jokes) {
     return jokes[dist(rng)];
 }
 
-string colorText(const string& text, const string& colour);   // casino fns live above main()
+string colorText(const string& text, const string& color);   // casino fns live above main()
 int askBet();
 void payout(int result);
 string hintLine(const Actor& p);
@@ -672,8 +672,8 @@ double hitScore(int playerTotal, Hand playerHand, int dealerUpCard, bool isRoot)
 
 // ---------- casino fns (Tony) ----------
 // color text thru ansi
-string colorText(const string& text, const string& colour) {
-    return colour + text + RESET;
+string colorText(const string& text, const string& color) {
+    return color + text + RESET;
 }
 
 // bet prompting
@@ -824,6 +824,53 @@ string pickNext(const ModelTable& table, const string& phraseKey) {
 void showTitle() {
     cout << colorText(TITLE, GOLD);
 }
+
+// draw stuff w/o ncurses here we go
+struct Pixel {
+    string color{}, glyph{}; // ONE CHAR ONLY. string is for storing extra info
+};
+
+using PixelRow = vector<Pixel>;
+using Grid = vector<PixelRow>;
+
+// ref to make it cheep
+void overlayFrgOnGrid(Grid& bkg, const Grid& frg, int offsetX = 0, int offsetY = 0) {}
+
+Grid ASCII2Grid(const string& str) {
+    Grid grid{};
+    PixelRow pr{};
+    Pixel pixel{}; // need reset color as deafult color
+    string token{}, currentColor{};
+    for (auto it = str.begin(); it != str.end(); it++) {
+        token += *it;
+        char c = *it;
+        bool startColorToken = token[0] == '\033'; /* one-char ANSI, not 3; assuming NO escaping string */
+        bool endColorToken = c == 'm'; // end of color token, m is for magic
+        bool endString = c == '\n'; // end of string is handled by the loop end
+        bool canClearToken = (!startColorToken) || (startColorToken && endColorToken);
+
+        // asusming no stray color token, as in color doesnt abruptly newline or end
+        if (startColorToken && endColorToken) {
+            currentColor = token; // assign-override-old to mimic append behavior
+        } else if (!startColorToken && !endString) {
+            // add PER CHARACTER except colored pxl
+            pixel.glyph += *it;
+            pixel.color = currentColor;
+            pr.push_back(pixel);
+            pixel = {};
+        } else if (!startColorToken && endString) {
+            // end of row
+            grid.push_back(pr);
+            pr = {}, pixel = {}; // wipe
+        }
+
+        if (canClearToken)
+            token = "";
+    }
+    return grid;
+}
+
+string Grid2ASCII(const Grid& grid) {}
 
 int main() {
     srand(time(NULL));
