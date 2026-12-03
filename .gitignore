@@ -68,6 +68,9 @@ Testing/
 .cache/
 a.out
 
+# Markov chat model (built by pretrain on erudite, too big for git)
+chat.model
+
 
 
 
