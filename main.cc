@@ -855,10 +855,7 @@ Grid ASCII2Grid(const string& str) {
     while (1) {
         // final push, wow its a boy.. or girl
         if (it == str.end()) {
-            if (pixel.glyph == "") break;
-            pr.push_back(pixel);
-            if (pixel.glyph[pixel.glyph.size()-1] != '\n')
-                grid.push_back(pr);
+            if (!pr.empty()) grid.push_back(pr); // last row had no '\n'
             break;
         }
 
