@@ -53,6 +53,8 @@ std::mt19937 rng{std::random_device{}()};
 
 void eval();                              // forward declarations (tail calls)
 void startRound();
+string chatLine();                         // markov chat, defined near main()
+void streamLine(const string& who, const string& line, const string& color, int ms);
 
 // ---------- casino: chips, color, jokes ----------
 // 256-color ANSI: "\033[38;5;Nm" sets text color N (0..255)
@@ -78,6 +80,37 @@ const string TITLE = R"ART(
 ╚███╔███╔╝██║  ██║██║   ██║   ███████╗╚█████╔╝██║  ██║╚██████╗██║  ██╗
  ╚══╝╚══╝ ╚═╝  ╚═╝╚═╝   ╚═╝   ╚══════╝ ╚════╝ ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
 )ART";
+
+// title split at col 37 (decisions 02:57): WHITE part + JACK part, joined back per row in showTitle()
+const string WHITE_ART = R"ART(██╗    ██╗██╗  ██╗██╗████████╗███████
+██║    ██║██║  ██║██║╚══██╔══╝██╔════
+██║ █╗ ██║███████║██║   ██║   █████╗ 
+██║███╗██║██╔══██║██║   ██║   ██╔══╝ 
+╚███╔███╔╝██║  ██║██║   ██║   ███████
+ ╚══╝╚══╝ ╚═╝  ╚═╝╚═╝   ╚═╝   ╚══════)ART";
+const string JACK_ART = R"ART(╗     ██╗ █████╗  ██████╗██╗  ██╗
+╝     ██║██╔══██╗██╔════╝██║ ██╔╝
+      ██║███████║██║     █████╔╝ 
+ ██   ██║██╔══██║██║     ██╔═██╗ 
+╗╚█████╔╝██║  ██║╚██████╗██║  ██╗
+╝ ╚════╝ ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝)ART";
+
+// card art, 7 wide x 5 tall. replace "RR" with the rank padded to 2 ("A ", "10"), 'S' with the suit glyph
+const vector<string> CARD_FRONT = {
+    "┌─────┐",
+    "│RR   │",
+    "│  S  │",
+    "│   RR│",
+    "└─────┘",
+};
+const vector<string> CARD_BACK = {
+    "┌─────┐",
+    "│░░░░░│",
+    "│░░░░░│",
+    "│░░░░░│",
+    "└─────┘",
+};
+const vector<string> SUIT_GLYPHS = {"♠", "♥", "♦", "♣"}; // hearts + diamonds = RED
 
 const int START_CHIPS = 100;
 const int MIN_BET     = 5;
@@ -964,80 +997,36 @@ string makeLine(const ModelTable& table4, const ModelTable& table3, string& last
 }
 
 
+// title = suit row / WHITE (white) + JACK (red), row by row / suit row. plain strings
 void showTitle() {
-    cout << colorText(TITLE, GOLD);
-}
+    // ---- 1. cut both art blocks into rows ----
+    vector<string> whiteRows, jackRows;
+    string row;
 
-// draw stuff w/o ncurses here we go
-struct Pixel {
-    string color{}, glyph{}; // ONE CHAR ONLY. string is for storing extra info
-};
+    stringstream whiteStream(WHITE_ART);
+    while (getline(whiteStream, row)) whiteRows.push_back(row);
 
-using PixelRow = vector<Pixel>;
-using Grid = vector<PixelRow>;
+    stringstream jackStream(JACK_ART);
+    while (getline(jackStream, row)) jackRows.push_back(row);
 
-// ref to make it cheep
-void overlayFrgOnGrid(Grid& bkg, const Grid& frg, int offsetX = 0, int offsetY = 0) {}
-
-int utf8GlyphLength(char c) {
-    // pure ANSI magic, so many magic
-    unsigned char uc = (unsigned char)c; // char is signed so comaprision gets wokny
-    if (uc < 0x80) return 1;
-    else if ((uc & 0xE0) == 0xC0) return 2;
-    else if ((uc & 0xF0) == 0xE0) return 3;
-    else if ((uc & 0xF8) == 0xF0) return 4;
-    else return 1;
-}
-
-Grid ASCII2Grid(const string& str) {
-    Grid grid{};
-    PixelRow pr{};
-    Pixel pixel{}; // need reset color as deafult color
-    string potentialColorToken{}, finalizedCurrentColor{};
-    auto it = str.begin();
-    while (1) {
-        // final push, wow its a boy.. or girl
-        if (it == str.end()) {
-            if (!pr.empty()) grid.push_back(pr); // last row had no '\n'
-            break;
-        }
-
-        potentialColorToken += *it;
-        
-        char c = *it;
-        bool startColorToken = potentialColorToken[0] == '\033'; /* one-char ANSI, not 3; assuming NO escaping string */
-        bool endColorToken = c == 'm'; // end of color token, m is for magic
-        bool endString = c == '\n'; // end of string is handled by the loop end
-        bool canClearToken = (!startColorToken) || (startColorToken && endColorToken);
-        int byteLength = utf8GlyphLength(c);
-        
-        // asusming no stray color token, as in color doesnt abruptly newline or end
-        if (startColorToken && endColorToken) {
-            if (potentialColorToken != RESET)
-                finalizedCurrentColor += potentialColorToken; // append behavior
-            else
-                finalizedCurrentColor = RESET; // RESET token behavior, extra ANSI magic
-        } else if (!startColorToken && !endString) {
-            // add PER CHARACTER except colored pxl
-            pixel.glyph += string(it, it + byteLength);
-            pixel.color = finalizedCurrentColor; // preserves color across newlines
-            pr.push_back(pixel);
-            pixel = {};
-        } else if (!startColorToken && endString) {
-            // end of row
-            grid.push_back(pr);
-            pr = {}, pixel = {}; // wipe
-        }
-
-        if (canClearToken)
-            potentialColorToken = "";
-
-        it += byteLength; // assumes ANSI color token is one byte
+    // ---- 2. mini suit row: spade heart diamond club..., white / red alternating ----
+    int titleWidth = 70;                    // ~ width of the art in columns
+    string suitRow;
+    for (int i = 0; i < titleWidth; i++) {
+        string color = (i % 2 == 0) ? WHITE : RED;
+        suitRow += color + SUIT_GLYPHS[i % 4];
     }
-    return grid;
-}
+    suitRow += RESET;
 
-string Grid2ASCII(const Grid& grid) {}
+    // ---- 3. print: suit row, then WHITE part + JACK part glued per row, then suit row ----
+    cout << suitRow << endl;
+    for (int i = 0; i < (int)whiteRows.size(); i++) {
+        cout << WHITE << whiteRows[i];
+        cout << RED   << jackRows[i];
+        cout << RESET << endl;
+    }
+    cout << suitRow << endl;
+}
 
 // shorthand
 string chatLine() {
@@ -1065,10 +1054,9 @@ void streamLine(const string& who, const string& line, const string& color, int 
     cout << colorText(who + ": ", color) << endl;
     stringstream ss(line);
     const string CURSOR = "▇";
-    while (!ss.str().empty()) {
-        string token{};
-        ss >> token;
-        cout << token << CURSOR; // NEVER NEWLINE THIS
+    string token{};
+    while (ss >> token) { // stops when no words left (ss.str() never empties -> was an infinite loop)
+        cout << token << " " << CURSOR; // NEVER NEWLINE THIS
         cout.flush();
         sleep(ms);
         cout << BACKSPACE << " ";

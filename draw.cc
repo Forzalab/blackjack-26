@@ -61,9 +61,69 @@ void drawEdge(Graph& g, const string& from, const string& to, double thiccness, 
     edge->setColor(color);
     edge->setThickness(thiccness);
 }
-// y = 0 from bottom, incr up to the top
-// dont guard radius, we will adjust by hand, YAGNI
-void drawCard(Graph& p0, double x, double y, double w, double h, int rank) {}
+// ---- card: 4 of diamonds, ONE function, every dot is a pinned graph node ----
+// pixels, (0,0) top left, y DOWN (same as drawNode). YAGNI: only rank 4 is drawn
+void drawCard(Graph& g, double x, double y, double w, double h, int rank) {
+    // ---- 1. border: dots along the 4 sides of a plain rectangle ----
+    int dotsAcross = w / 8;                 // ~8 px between dots
+    int dotsDown   = h / 8;
+    double stepX = w / dotsAcross;          // exact spacing so the last dot lands on the corner
+    double stepY = h / dotsDown;
+    double borderDot = 2;
+
+    for (int i = 0; i <= dotsAcross; i++) {
+        double dotX = x + i * stepX;
+        drawNode(g, "borderTop"    + to_string(i), dotX, y,     borderDot, CIRCLE, BORDER);
+        drawNode(g, "borderBottom" + to_string(i), dotX, y + h, borderDot, CIRCLE, BORDER);
+    }
+    for (int i = 1; i < dotsDown; i++) {    // 1..n-1: corners already drawn by top/bottom
+        double dotY = y + i * stepY;
+        drawNode(g, "borderLeft"  + to_string(i), x,     dotY, borderDot, CIRCLE, BORDER);
+        drawNode(g, "borderRight" + to_string(i), x + w, dotY, borderDot, CIRCLE, BORDER);
+    }
+
+    // ---- 2. four big diamonds, mirrored around the card centre ----
+    double centerX = x + w / 2;
+    double centerY = y + h / 2;
+    double pipOffsetX = 0.22 * w;
+    double pipOffsetY = 0.27 * h;
+    double bigPip = 22;                     // looks good. (size = AREA, capped at 200 -> 22 is near the biggest that fits)
+
+    drawNode(g, "pipTopLeft",     centerX - pipOffsetX, centerY - pipOffsetY, bigPip, DIAMOND, SUIT_RED);
+    drawNode(g, "pipTopRight",    centerX + pipOffsetX, centerY - pipOffsetY, bigPip, DIAMOND, SUIT_RED);
+    drawNode(g, "pipBottomLeft",  centerX - pipOffsetX, centerY + pipOffsetY, bigPip, DIAMOND, SUIT_RED);
+    drawNode(g, "pipBottomRight", centerX + pipOffsetX, centerY + pipOffsetY, bigPip, DIAMOND, SUIT_RED);
+
+    // ---- 3. two small diamonds, under each corner number ----
+    double smallPip = 8;
+    drawNode(g, "smallPipTop",    x + 14,     y + 44,     smallPip, DIAMOND, SUIT_RED);
+    drawNode(g, "smallPipBottom", x + w - 14, y + h - 44, smallPip, DIAMOND, SUIT_RED);
+
+    // ---- 4. the number "4" as a 5x7 dot bitmap, twice ----
+    // bottom copy: (col, row) -> (-col, -row) from the bottom-right corner = rotated 180 deg
+    const vector<string> FOUR = {
+        "00010",
+        "00110",
+        "01010",
+        "10010",
+        "11111",
+        "00010",
+        "00010",
+    };
+    double pitch = 3.5;                     // px between bitmap dots
+    double digitDot = 2.5;
+    double topX = x + 10,     topY = y + 12;
+    double bottomX = x + w - 10, bottomY = y + h - 12;
+
+    for (int row = 0; row < 7; row++) {
+        for (int col = 0; col < 5; col++) {
+            if (FOUR[row][col] != '1') continue;
+            string cell = to_string(row) + "_" + to_string(col);
+            drawNode(g, "digitTop" + cell,    topX + col * pitch,    topY + row * pitch,    digitDot, CIRCLE, SUIT_RED);
+            drawNode(g, "digitBottom" + cell, bottomX - col * pitch, bottomY - row * pitch, digitDot, CIRCLE, SUIT_RED);
+        }
+    }
+}
 
 void drawFlower(Graph& g, double x, double y, double scale = 1) {
     struct classNode {
