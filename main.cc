@@ -759,7 +759,7 @@ string pickNext(const ModelTable& table, const string& phraseKey) {
     auto range = table.equal_range(phraseKey);
     vector<ModelNode> nextWordCandidateList{};
     for (auto it = range.first; it != range.second; ++it) {
-        ModelNode& candidate = it->second;
+        const ModelNode& candidate = it->second;
         nextWordCandidateList.push_back(candidate);
     }
     if (!nextWordCandidateList.size()) return "<E>"; // none found means stop
@@ -768,17 +768,17 @@ string pickNext(const ModelTable& table, const string& phraseKey) {
     struct compNextWord {
         bool operator()(const ModelNode& a, const ModelNode& b) const {
             bool aLessThanB;
-            // highest occur first
-            aLessThanB = (a.ncpCum == 0 && b.ncpCum == 0) ? (a.occurence < b.occurence) : (a.ncpCum < b.ncpCum);
+            // highest occur first / descending sort
+            aLessThanB = (a.ncpCum == 0 && b.ncpCum == 0) ? (a.occurence > b.occurence) : (a.ncpCum > b.ncpCum);
             return aLessThanB;
         }
     };
 
     // sort
-    sort(nextWordCandidateList.begin(), nextWordCandidateList.end(), compNextWord);
+    sort(nextWordCandidateList.begin(), nextWordCandidateList.end(), compNextWord{});
 
     // weighted roll
-    int trimmedSize = (int)(nextWordCandidateList.size() * CUTOFF_THRES); // floor
+    int trimmedSize = max(1, (int)(nextWordCandidateList.size() * CUTOFF_THRES)); // floor
     double total = 0;
     for (int i = 0; i < trimmedSize; i++) {
         total += nextWordCandidateList[i].occurence;
