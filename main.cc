@@ -53,6 +53,8 @@ std::mt19937 rng{std::random_device{}()};
 
 void eval();                              // forward declarations (tail calls)
 void startRound();
+string chatLine();                         // markov chat, defined near main()
+void streamLine(const string& who, const string& line, const string& color, int ms);
 
 // ---------- casino: chips, color, jokes ----------
 // 256-color ANSI: "\033[38;5;Nm" sets text color N (0..255)
