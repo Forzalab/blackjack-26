@@ -746,7 +746,8 @@ struct ModelNode {
 constexpr double CUTOFF_THRES = 0.5; // for the llm
 
 using ModelTable = unordered_multimap<string, ModelNode>;
-ModelTable getModelTable(const string& filepath) {
+// KISS: two diff models for k=4 + k=3
+ModelTable getModelTable(const string& filepath, int k = K) {
     ModelTable map{};
     ifstream file(filepath);
     string s{};
@@ -756,12 +757,12 @@ ModelTable getModelTable(const string& filepath) {
         long long count{};
         bool ok = true;
         // assume input is not malformed, KISS
-        for (int i = 0; i < K; i++) {
+        for (int i = 0; i < k; i++) {
             string temp{};
             ok &= (bool)(ss >> temp); // if fail, trips to false
             if (!ok) break;
             phraseKey += temp;
-            if (i != K-1) phraseKey += " ";
+            if (i != k-1) phraseKey += " ";
         }
         ok &= (bool)(ss >> nextWord);
         ok &= (bool)(ss >> count);
@@ -772,7 +773,7 @@ ModelTable getModelTable(const string& filepath) {
     return map;
 }
 
-string pickNext(const ModelTable& table, const string& phraseKey) {
+string pickNext(const ModelTable& table, const string& phraseKey, int k = K) {
     auto range = table.equal_range(phraseKey);
     vector<ModelNode> nextWordCandidateList{};
     for (auto it = range.first; it != range.second; ++it) {
@@ -840,14 +841,13 @@ string trimEndToken(const string& s) {
 }
 
 string trimStartTokens(const string& s) {
-    sstream ss(s);
+    stringstream ss(s);
     string token{}, sTrimmed{};
     while (ss >> token) {
         if (token != "<S>") sTrimmed += token;
-        sTrimmed += " ";
+        sTrimmed += " "; // side effect: space to join firstword + the next makeLine call
         token = "";
     }
-    sTrimmed.erase(s.size()-1); // last char is always a space
     return sTrimmed;
 }
 
@@ -859,8 +859,8 @@ string makeLine(const ModelTable& table, string& lastTokens, int wordCount = 0) 
 
     wordSplit sSet = removeFirstWord(lastTokens);
     string firstWord = trimStartTokens(sSet.firstWord);
-    string nextWord = pickNext(table, lastTokens);
-    string altNextWord = pickNext(table, sSet.trimmedWords);
+    string nextWord = pickNext(table, lastTokens, 4);
+    string altNextWord = pickNext(table, sSet.trimmedWords, 3);
 
     // coin flip for 4 or 3 words variant
     nextWord = (rand() % 2) ? nextWord : altNextWord;
