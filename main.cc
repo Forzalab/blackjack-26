@@ -202,12 +202,12 @@ void thinkingAnimation(int ms, const string& who, const string& color) {
         "folding laundry. wrong game...",
         "checking if 9 + 10 = 21...",
     };
-    int frameDelayMs = 160; // how long between each frame
+    int frameDelayMs = 320; // how long between each frame
     int thinkSlugCurrIndex{};
     for (int i = 0; ms >= 0; i++) {
         int frameCurrentIndex = i % FRAMES.size(); // i is frame period
-        if (i % 7 == 0) thinkSlugCurrIndex = rand() % THINKING_SLUGS.size(); 
-        cout << BEGIN_LINE << FRAMES[frameCurrentIndex] << colorText("Dealer", ITALIC) << " is " << colorText(THINKING_SLUGS[thinkSlugCurrIndex], BOLD); // NEVER NEWLINE THIS
+        if (i % 15 == 0) thinkSlugCurrIndex = rand() % THINKING_SLUGS.size(); 
+        cout << BEGIN_LINE << FRAMES[frameCurrentIndex] << " " << colorText(who, ITALIC) << " is " << colorText(THINKING_SLUGS[thinkSlugCurrIndex], BOLD); // NEVER NEWLINE THIS
         cout.flush(); // push animation out now
         sleep(frameDelayMs);
         ms -= frameDelayMs;
@@ -522,6 +522,7 @@ void playerTurn() {
     cout << hintLine(p);
     char choice;
     if (autoMode) {
+        thinkingAnimation(3500, "Player", CYAN);
         int dealerCardUp = dealerUpValue();
         double hitGain   = hitScore(handTotal(p), handType(p), dealerCardUp);
         double standGain = standScore(handTotal(p), dealerCardUp);
