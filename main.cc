@@ -1034,19 +1034,17 @@ string chatLine() {
     return makeLine(table4, table3, startTokens);
 }
 
-// start line blinker
+// blinker: cursor blinks IN PLACE, where the text cursor is now (no newline, no line wipe)
 void blinker(int ms) {
-    cout << endl;
     int frameDelayMs = 280; // how long between each frame
-    const vector<string> BLINK_FRAMES = {" ","▇"};
+    const vector<string> BLINK_FRAMES = {"▇"," "};
     for (int i = 0; ms >= 0; i++) {
         int frameCurrentIndex = i % BLINK_FRAMES.size(); // i is frame period
-        cout << BEGIN_LINE << BLINK_FRAMES[frameCurrentIndex]; // NEVER NEWLINE THIS
+        cout << BLINK_FRAMES[frameCurrentIndex] << BACKSPACE; // draw, then step back onto the same cell. NEVER NEWLINE THIS
         cout.flush(); // push animation out now
         sleep(frameDelayMs);
         ms -= frameDelayMs;
-        cout << ERASE_LINE;
-    }    
+    }
 }
 
 void streamLine(const string& who, const string& line, const string& color, int ms) {
@@ -1056,13 +1054,7 @@ void streamLine(const string& who, const string& line, const string& color, int 
     cout << endl << colorText(who + ": ", color);
 
     // ---- 2. blink the cursor right after the name (like someone about to type) ----
-    int blinkCount = 8;
-    for (int i = 0; i < blinkCount; i++) {
-        string frame = (i % 2 == 0) ? CURSOR : " ";
-        cout << frame << BACKSPACE;          // draw, then step back onto the same cell
-        cout.flush();
-        sleep(280);
-    }
+    blinker(2000);
 
     // ---- 3. stream the words: word + cursor, wait, cursor becomes the space ----
     stringstream ss(line);
