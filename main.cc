@@ -67,6 +67,16 @@ const string BOLD   = "\033[1m";         // bold text
 const string DIM    = "\033[2m";         // dim text
 const string RESET  = "\033[0m";         // back to normal
 
+// title banner, made once with: figlet -f "ANSI Shadow" BLACKJACK (pre-made, so no figlet needed at runtime)
+const string TITLE = R"ART(
+██████╗ ██╗      █████╗  ██████╗██╗  ██╗     ██╗ █████╗  ██████╗██╗  ██╗
+██╔══██╗██║     ██╔══██╗██╔════╝██║ ██╔╝     ██║██╔══██╗██╔════╝██║ ██╔╝
+██████╔╝██║     ███████║██║     █████╔╝      ██║███████║██║     █████╔╝
+██╔══██╗██║     ██╔══██║██║     ██╔═██╗ ██   ██║██╔══██║██║     ██╔═██╗
+██████╔╝███████╗██║  ██║╚██████╗██║  ██╗╚█████╔╝██║  ██║╚██████╗██║  ██╗
+╚═════╝ ╚══════╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝ ╚════╝ ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
+)ART";
+
 const int START_CHIPS = 100;
 const int MIN_BET     = 5;
 int bankroll = START_CHIPS;   // player's chips, carried across rounds
