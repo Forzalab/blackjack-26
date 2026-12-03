@@ -81,6 +81,37 @@ const string TITLE = R"ART(
  ╚══╝╚══╝ ╚═╝  ╚═╝╚═╝   ╚═╝   ╚══════╝ ╚════╝ ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
 )ART";
 
+// title split at col 37 (decisions 02:57): WHITE part + JACK part, joined back per row in showTitle()
+const string WHITE_ART = R"ART(██╗    ██╗██╗  ██╗██╗████████╗███████
+██║    ██║██║  ██║██║╚══██╔══╝██╔════
+██║ █╗ ██║███████║██║   ██║   █████╗ 
+██║███╗██║██╔══██║██║   ██║   ██╔══╝ 
+╚███╔███╔╝██║  ██║██║   ██║   ███████
+ ╚══╝╚══╝ ╚═╝  ╚═╝╚═╝   ╚═╝   ╚══════)ART";
+const string JACK_ART = R"ART(╗     ██╗ █████╗  ██████╗██╗  ██╗
+╝     ██║██╔══██╗██╔════╝██║ ██╔╝
+      ██║███████║██║     █████╔╝ 
+ ██   ██║██╔══██║██║     ██╔═██╗ 
+╗╚█████╔╝██║  ██║╚██████╗██║  ██╗
+╝ ╚════╝ ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝)ART";
+
+// card art, 7 wide x 5 tall. replace "RR" with the rank padded to 2 ("A ", "10"), 'S' with the suit glyph
+const vector<string> CARD_FRONT = {
+    "┌─────┐",
+    "│RR   │",
+    "│  S  │",
+    "│   RR│",
+    "└─────┘",
+};
+const vector<string> CARD_BACK = {
+    "┌─────┐",
+    "│░░░░░│",
+    "│░░░░░│",
+    "│░░░░░│",
+    "└─────┘",
+};
+const vector<string> SUIT_GLYPHS = {"♠", "♥", "♦", "♣"}; // hearts + diamonds = RED
+
 const int START_CHIPS = 100;
 const int MIN_BET     = 5;
 int bankroll = START_CHIPS;   // player's chips, carried across rounds
@@ -966,9 +997,7 @@ string makeLine(const ModelTable& table4, const ModelTable& table3, string& last
 }
 
 
-void showTitle() {
-    cout << colorText(TITLE, GOLD);
-}
+void showTitle(); // defined below Grid2ASCII
 
 // draw stuff w/o ncurses here we go
 struct Pixel {
@@ -1039,7 +1068,52 @@ Grid ASCII2Grid(const string& str) {
     return grid;
 }
 
-string Grid2ASCII(const Grid& grid) {}
+// in: grid -> out: printable string, each pixel = its colour + its glyph, RESET at each row end
+string Grid2ASCII(const Grid& grid) {
+    string out{};
+    for (const PixelRow& row : grid) {
+        for (const Pixel& pixel : row) {
+            out += pixel.color;
+            out += pixel.glyph;
+        }
+        out += RESET + "\n";
+    }
+    return out;
+}
+
+// in: left + right grid -> out: one grid, row i = left row i then right row i. sloppy: assumes same height
+Grid joinGrids(const Grid& left, const Grid& right) {
+    Grid joined = left;
+    for (int i = 0; i < (int)joined.size() && i < (int)right.size(); i++) {
+        joined[i].insert(joined[i].end(), right[i].begin(), right[i].end());
+    }
+    return joined;
+}
+
+// in: width -> out: one row of mini suit glyphs, colours alternate white / red
+PixelRow suitFrameRow(int width) {
+    PixelRow row{};
+    for (int i = 0; i < width; i++) {
+        Pixel pixel{};
+        pixel.glyph = SUIT_GLYPHS[i % SUIT_GLYPHS.size()];
+        pixel.color = (i % 2 == 0) ? WHITE : RED;
+        row.push_back(pixel);
+    }
+    return row;
+}
+
+// title = suit row / WHITE (white) + JACK (red) / suit row
+void showTitle() {
+    Grid whitePart = ASCII2Grid(colorText(WHITE_ART, WHITE));
+    Grid jackPart  = ASCII2Grid(colorText(JACK_ART, RED));
+    Grid title = joinGrids(whitePart, jackPart);
+
+    int width = title.empty() ? 0 : title[0].size();
+    title.insert(title.begin(), suitFrameRow(width)); // top frame
+    title.push_back(suitFrameRow(width));             // bottom frame
+
+    cout << Grid2ASCII(title);
+}
 
 // shorthand
 string chatLine() {
