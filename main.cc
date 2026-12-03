@@ -821,6 +821,38 @@ string pickNext(const ModelTable& table, const string& phraseKey) {
     return nextWord;
 }
 
+struct wordSplit { string firstWord{}; string trimmedWords{}; };
+wordSplit removeFirstWord(const string& s) {
+    wordSplit sSet = { "", s };
+    int startFirstWord = s.find_first_not_of(" \t", 0);
+    int endFirstWord = s.find_first_of(" \t", startFirstWord); // find the first WS AFTER the non-whitespace token
+    sSet.firstWord = s.substr(startFirstWord, endFirstWord - startFirstWord + 1); // register first word
+    sSet.trimmedWords.erase(0,  s.find_first_not_of(" \t", endFirstWord)); // erase everything b4 second word
+    return sSet;
+}
+
+string trimEndToken(const string& s) {
+    auto endLoc = s.find("<E>");
+    if (endLoc == string::npos) return s;
+    string sTrimmed = s;
+    sTrimmed.erase(endLoc); //  cut everythign after end
+    return sTrimmed;
+}
+
+string makeLine(const ModelTable& table, string& lastTokens, int wordCount = 0) {
+    auto found = lastTokens.find("<E>");
+    bool endReached = (found != string::npos);
+    bool wordLimitReached = (wordCount >= 80);
+    if (endReached || wordLimitReached) return trimEndToken(lastTokens);
+    string nextWord = pickNext(table, lastTokens);
+    // shift tokens
+    wordSplit sSet = removeFirstWord(lastTokens);
+    string firstWord = sSet.firstWord;
+    lastTokens = sSet.trimmedWords + nextWord;
+    return firstWord + makeLine(table, lastTokens, wordCount+1);
+}
+
+
 void showTitle() {
     cout << colorText(TITLE, GOLD);
 }
