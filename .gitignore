@@ -1,6 +1,8 @@
-.py
-.txt
-.model
+*.sh
+*.lock
+*.py
+*.txt
+*.model
 
 # Prerequisites
 *.d
