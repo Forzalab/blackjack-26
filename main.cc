@@ -1081,38 +1081,35 @@ string Grid2ASCII(const Grid& grid) {
     return out;
 }
 
-// in: left + right grid -> out: one grid, row i = left row i then right row i. sloppy: assumes same height
-Grid joinGrids(const Grid& left, const Grid& right) {
-    Grid joined = left;
-    for (int i = 0; i < (int)joined.size() && i < (int)right.size(); i++) {
-        joined[i].insert(joined[i].end(), right[i].begin(), right[i].end());
-    }
-    return joined;
-}
-
-// in: width -> out: one row of mini suit glyphs, colours alternate white / red
-PixelRow suitFrameRow(int width) {
-    PixelRow row{};
-    for (int i = 0; i < width; i++) {
-        Pixel pixel{};
-        pixel.glyph = SUIT_GLYPHS[i % SUIT_GLYPHS.size()];
-        pixel.color = (i % 2 == 0) ? WHITE : RED;
-        row.push_back(pixel);
-    }
-    return row;
-}
-
-// title = suit row / WHITE (white) + JACK (red) / suit row
+// title = suit row / WHITE (white) + JACK (red), row by row / suit row. plain strings, no Grid
 void showTitle() {
-    Grid whitePart = ASCII2Grid(colorText(WHITE_ART, WHITE));
-    Grid jackPart  = ASCII2Grid(colorText(JACK_ART, RED));
-    Grid title = joinGrids(whitePart, jackPart);
+    // ---- 1. cut both art blocks into rows ----
+    vector<string> whiteRows, jackRows;
+    string row;
 
-    int width = title.empty() ? 0 : title[0].size();
-    title.insert(title.begin(), suitFrameRow(width)); // top frame
-    title.push_back(suitFrameRow(width));             // bottom frame
+    stringstream whiteStream(WHITE_ART);
+    while (getline(whiteStream, row)) whiteRows.push_back(row);
 
-    cout << Grid2ASCII(title);
+    stringstream jackStream(JACK_ART);
+    while (getline(jackStream, row)) jackRows.push_back(row);
+
+    // ---- 2. mini suit row: spade heart diamond club..., white / red alternating ----
+    int titleWidth = 70;                    // ~ width of the art in columns
+    string suitRow;
+    for (int i = 0; i < titleWidth; i++) {
+        string color = (i % 2 == 0) ? WHITE : RED;
+        suitRow += color + SUIT_GLYPHS[i % 4];
+    }
+    suitRow += RESET;
+
+    // ---- 3. print: suit row, then WHITE part + JACK part glued per row, then suit row ----
+    cout << suitRow << endl;
+    for (int i = 0; i < (int)whiteRows.size(); i++) {
+        cout << WHITE << whiteRows[i];
+        cout << RED   << jackRows[i];
+        cout << RESET << endl;
+    }
+    cout << suitRow << endl;
 }
 
 // shorthand
