@@ -240,7 +240,7 @@ void thinkingAnimation(int ms, const string& who, const string& color) {
     int thinkSlugCurrIndex{};
     for (int i = 0; ms >= 0; i++) {
         int frameCurrentIndex = i % FRAMES.size(); // i is frame period
-        if (i % 25 == 0) thinkSlugCurrIndex = rand() % THINKING_SLUGS.size(); // new slug every ~2 s
+        if (i % 12 == 0) thinkSlugCurrIndex = rand() % THINKING_SLUGS.size(); // new slug every ~1 s (12 frames x 80 ms)
         cout << BEGIN_LINE << FRAMES[frameCurrentIndex] << " " << colorText(who, ITALIC) << " is " << colorText(THINKING_SLUGS[thinkSlugCurrIndex], BOLD); // NEVER NEWLINE THIS
         cout.flush(); // push animation out now
         sleep(frameDelayMs);
@@ -1082,10 +1082,18 @@ int main() {
     });
     // spin on ONE line until the loader is done. frames keep counting, never restart
     const vector<string> LOAD_FRAMES = {"⠋","⠙","⠹","⠸","⠼","⠴","⠦","⠧","⠇","⠏"};
+    const vector<string> LOAD_SLUGS = {
+        "loading 1 GB of meows...",
+        "teaching the dealer to talk...",
+        "counting words (badly)...",
+        "shuffling the dictionary...",
+        "warming up the markov chain...",
+    };
     cout << endl;
     for (int i = 0; !modelsLoaded; i++) {
         string frame = LOAD_FRAMES[i % LOAD_FRAMES.size()];
-        cout << BEGIN_LINE << frame << " " << colorText("WHITEJACK", ITALIC) << " is " << colorText("loading 1 GB of meows...", BOLD);
+        string slug = LOAD_SLUGS[(i / 12) % LOAD_SLUGS.size()];   // next slug every 12 frames (~1 s)
+        cout << ERASE_LINE << frame << " " << colorText("WHITEJACK", ITALIC) << " is " << colorText(slug, BOLD);
         cout.flush();
         sleep(80);
     }
