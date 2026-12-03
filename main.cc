@@ -54,11 +54,17 @@ void eval();                              // forward declarations (tail calls)
 void startRound();
 
 // ---------- casino: chips, colour, jokes ----------
-const string RED    = "\033[31m";
-const string GREEN  = "\033[32m";
-const string YELLOW = "\033[33m";
-const string CYAN   = "\033[36m";
-const string RESET  = "\033[0m";
+const string RED    = "\033[38;5;203m";  // soft red
+const string GREEN  = "\033[38;5;78m";   // felt green
+const string YELLOW = "\033[38;5;220m";  // gold
+const string CYAN   = "\033[38;5;117m";  // soft aqua
+const string RESET  = "\033[0m";         // default colour
+const string GOLD   = "\033[38;5;214m";  // gold, money
+const string PINK   = "\033[38;5;218m";  // pink, banter
+const string GRAY   = "\033[38;5;245m";  // grey, borders
+const string WHITE  = "\033[38;5;255m";  // white, black-suit pips
+const string BOLD   = "\033[1m";         // bold text
+const string DIM    = "\033[2m";         // dim text
 
 const int START_CHIPS = 100;
 const int MIN_BET     = 5;
@@ -271,13 +277,41 @@ void deal() {
 }
 
 // ---------- display ----------
-// in: an actor -> out: its hand printed (hole card hidden)
+// in: a card -> out: its 5 text rows (7 columns each)
+vector<string> cardArt(const Card& c) {
+    static const char* RANKS[] = {"2","3","4","5","6","7","8","9","10","J","Q","K","A"};
+    static const char* SUITS[] = {"♠","♣","♥","♦"};    // Suit order: Spades, Clubs, Hearts, Diamonds
+    string rank = RANKS[(int)c.rank];
+    string suit = SUITS[(int)c.suit];
+    string suitColour = (c.suit == Suit::Hearts || c.suit == Suit::Diamonds) ? RED : WHITE;
+    string top    = paint("┌─────┐", GRAY);
+    string bottom = paint("└─────┘", GRAY);
+    string bar    = paint("│", GRAY);
+
+    if (!c.faceUp) {                                    // hole card: no rank, grey fill
+        string hide = bar + paint("░░░░░", GRAY) + bar;
+        return {top, hide, hide, hide, bottom};
+    }
+
+    string left  = bar + rank + (rank == "10" ? "   " : "    ") + bar;
+    string mid   = bar + "  " + paint(suit, suitColour) + "  " + bar;
+    string right = bar + (rank == "10" ? "   " : "    ") + rank + bar;
+    return {top, left, mid, right, bottom};
+}
+
+// in: an actor -> out: its hand printed as cards side by side
 void showHand(const Actor& a) {
-    std::cout << a.name << ":";
-    for (const Card& c : a.cards)
-        std::cout << " [" << (c.faceUp ? cardName(c) : std::string("hidden")) << "]";
-    if (!hasHoleCard(a)) std::cout << "  (total " << handTotal(a) << ")";
-    std::cout << "\n";
+    cout << BOLD << a.name << ":" << RESET << "\n";
+    vector<vector<string>> art{};                       // one 5-row block per card
+    for (const Card& c : a.cards) art.push_back(cardArt(c));
+    for (int row = 0; row < 5; row++) {
+        for (int i = 0; i < (int)art.size(); i++) {
+            if (i != 0) cout << " ";
+            cout << art[i][row];
+        }
+        cout << "\n";
+    }
+    if (!hasHoleCard(a)) cout << "  (total " << handTotal(a) << ")\n";
 }
 
 // in: nothing -> out: all hands printed
@@ -664,7 +698,8 @@ int askBet() {
     int _bet{};
     bool cinGood = false;
     do {
-        cout << "How much to bet? (min $" << MIN_BET << ", you have $" << bankroll << " left) ";
+        cout << "How much to bet? (min $" << paint(to_string(MIN_BET), GOLD)
+             << ", you have $" << paint(to_string(bankroll), GOLD) << " left) ";
         cinGood = (bool)(cin >> _bet);
         if (cin.eof()) exit(0);                       // input closed: quit the game
         if (!cinGood) cout << paint("Numbers only, champ.", CYAN) << endl;
@@ -686,7 +721,7 @@ void payout(int result) {
     if (result == 1)       cout << paint(pickJoke(WIN_JOKES), GREEN) << endl;
     else if (result == -1) cout << paint(pickJoke(LOSE_JOKES), RED) << endl;
     else                   cout << paint(pickJoke(PUSH_JOKES), YELLOW) << endl;
-    cout << "Bankroll: $" << bankroll << endl;
+    cout << "Bankroll: $" << paint(to_string(bankroll), GOLD) << endl;
 }
 
 // ONLY valid during playerTurn, cuz then the dealer only have one face up & one face down.
@@ -809,7 +844,7 @@ void streamLine(const string& speaker, const string& line) {
     constexpr int WORD_MS  = 70;    // pause after each word
     constexpr int BLINKS   = 3;     // "thinking" blinks before the words
 
-    cout << CYAN << speaker << ": " << RESET << flush;
+    cout << PINK << BOLD << speaker << ": " << RESET << flush;
 
     // "thinking": show and erase a cursor a few times
     for (int i = 0; i < BLINKS; i++) {
@@ -826,7 +861,7 @@ void streamLine(const string& speaker, const string& line) {
     }
 
     // stream the words in dim text, cursor sitting after the last word
-    cout << "\033[2m" << flush;
+    cout << DIM << flush;
     stringstream ss(line);
     string word{};
     bool first = true;
