@@ -709,7 +709,6 @@ Hand handType(const Actor& p) {
 }
 
 // tip hint, based on the hit-stand table
-// KNOWN LIMIT: dealer ace column is off (standScore mutates dealerUpCard)
 string hintLine(const Actor& p) {
     auto hitScr = hitScore(handTotal(p), handType(p), dealerUpValue());
     auto standScr = standScore(handTotal(p), dealerUpValue());
@@ -724,17 +723,20 @@ struct ModelNode {
     string phrase{};
     string nextWord{};
     long long occurence{};
-
+    double ncpCum{};
 };
 
-unordered_multimap<string, ModelNode> getModelTable(const string& filepath) {
-    unordered_multimap<string, ModelNode> map{};
+constexpr double CUTOFF_THRES = 0.5; // for the llm
+
+using ModelTable = unordered_multimap<string, ModelNode>;
+ModelTable getModelTable(const string& filepath) {
+    ModelTable map{};
     ifstream file(filepath);
     string s{};
     while (getline(file, s)) {
         stringstream ss(s);
         string phraseKey{}, nextWord{};
-        int count{};
+        long long count{};
         bool ok = true;
         // assume input is not malformed, KISS
         for (int i = 0; i < K; i++) {
@@ -751,6 +753,54 @@ unordered_multimap<string, ModelNode> getModelTable(const string& filepath) {
         map.insert({phraseKey, node});
     }
     return map;
+}
+
+string pickNext(const ModelTable& table, const string& phraseKey) {
+    auto range = table.equal_range(phraseKey);
+    vector<ModelNode> nextWordCandidateList{};
+    for (auto it = range.first; it != range.second; ++it) {
+        ModelNode& candidate = it->second;
+        nextWordCandidateList.push_back(candidate);
+    }
+    if (!nextWordCandidateList.size()) return "<E>"; // none found means stop
+
+    // sort by cum value
+    struct compNextWord {
+        bool operator()(const ModelNode& a, const ModelNode& b) const {
+            bool aLessThanB;
+            // highest occur first
+            aLessThanB = (a.ncpCum == 0 && b.ncpCum == 0) ? (a.occurence < b.occurence) : (a.ncpCum < b.ncpCum);
+            return aLessThanB;
+        }
+    };
+
+    // sort
+    sort(nextWordCandidateList.begin(), nextWordCandidateList.end(), compNextWord);
+
+    // weighted roll
+    int trimmedSize = (int)(nextWordCandidateList.size() * CUTOFF_THRES); // floor
+    double total = 0;
+    for (int i = 0; i < trimmedSize; i++) {
+        total += nextWordCandidateList[i].occurence;
+    }
+
+    // BST for closest-value search + weighted roll
+    set<ModelNode, compNextWord> nextWordByCum{};
+    for (int i = 0; i < trimmedSize; i++) {
+        nextWordCandidateList[i].ncpCum = (double) nextWordCandidateList[i].occurence / total;
+        if (i != 0) nextWordCandidateList[i].ncpCum += nextWordCandidateList[i-1].ncpCum;
+        nextWordByCum.insert(nextWordCandidateList[i]);
+    }
+
+    // sample roll using BST
+    double roll = (rand() % 10001) / 10000.0; // 0.0000 -> 1.0000
+    // duimmy obj for key comp
+    ModelNode dummy{}; dummy.ncpCum = roll;
+    const auto& resultIter = nextWordByCum.lower_bound(dummy);
+    string nextWord = "<E>";
+    if (resultIter != nextWordByCum.end()) nextWord = resultIter->nextWord;
+    
+    return nextWord; 
 }
 
 int main() {
