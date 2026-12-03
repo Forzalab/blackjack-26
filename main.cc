@@ -992,7 +992,7 @@ string makeLine(const ModelTable& table4, const ModelTable& table3, string& last
     // rand = 0. 0 has <E> -> alt, 0 doesnt have <E> -> next
     
     // shift tokens
-    lastTokens = sSet.trimmedWords + nextWord;
+    lastTokens = sSet.trimmedWords + " " + nextWord; // drop 1st word, add next word. SPACE between, or keys glue ("<S>meow")
     return firstWord + makeLine(table4, table3, lastTokens, wordCount+1);
 }
 
