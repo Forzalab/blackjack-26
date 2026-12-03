@@ -66,6 +66,7 @@ const string GRAY   = "\033[38;5;245m";  // grey, for borders
 const string WHITE  = "\033[38;5;255m";  // bright white
 const string BOLD   = "\033[1m";         // bold text
 const string DIM    = "\033[2m";         // dim text
+const string ITALIC = "\033[3m";         // italic text
 const string RESET  = "\033[0m";         // back to normal
 
 // title banner, made once with: figlet -f "ANSI Shadow" WHITEJACK (pre-made, so no figlet needed at runtime)
@@ -173,6 +174,7 @@ void sleep(int ms) {
     this_thread::sleep_for(chrono::milliseconds(ms));
 }
 
+string colorText(const string& text, const string& color);   // casino fns live above main()
 const string BEGIN_LINE = "\r";
 const string ERASE_LINE = "\r\033[2K";
 
@@ -203,9 +205,9 @@ void thinkingAnimation(int ms) {
     int frameDelayMs = 160; // how long between each frame
     int thinkSlugCurrIndex{};
     for (int i = 0; ms >= 0; i++) {
-        int frameCurrentIndex = i % FRAME.size(); // i is frame period
-        if (i % 7) thinkSlugCurrIndex = rand() % THINKING_SLUG.size(); 
-        cout << BEGIN_LINE << FRAMES[frameCurrentIndex] << color("Dealer", ITALIC) << " is " << color(THINKING_SLUGS[thinkSlugCurrIndex], BOLD); // NEVER NEWLINE THIS
+        int frameCurrentIndex = i % FRAMES.size(); // i is frame period
+        if (i % 7 == 0) thinkSlugCurrIndex = rand() % THINKING_SLUGS.size(); 
+        cout << BEGIN_LINE << FRAMES[frameCurrentIndex] << colorText("Dealer", ITALIC) << " is " << colorText(THINKING_SLUGS[thinkSlugCurrIndex], BOLD); // NEVER NEWLINE THIS
         cout.flush(); // push animation out now
         sleep(frameDelayMs);
         ms -= frameDelayMs;
@@ -213,7 +215,6 @@ void thinkingAnimation(int ms) {
     }
 }
 
-string colorText(const string& text, const string& color);   // casino fns live above main()
 int askBet();
 void payout(int result);
 string hintLine(const Actor& p);
@@ -1027,7 +1028,7 @@ string Grid2ASCII(const Grid& grid) {}
 
 string chatLine() {
     string startTokens = "<S> <S> <S> <S>";
-    return makeLine(table3, table4, startTokens);
+    return makeLine(table4, table3, startTokens);
 }
 
 int main() {
