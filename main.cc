@@ -803,6 +803,44 @@ string pickNext(const ModelTable& table, const string& phraseKey) {
     return nextWord;
 }
 
+// Markov banter: speaker tag, a short blink, then words streamed in one by one
+void streamLine(const string& speaker, const string& line) {
+    constexpr int BLINK_MS = 250;   // cursor on and off time
+    constexpr int WORD_MS  = 70;    // pause after each word
+    constexpr int BLINKS   = 3;     // "thinking" blinks before the words
+
+    cout << CYAN << speaker << ": " << RESET << flush;
+
+    // "thinking": show and erase a cursor a few times
+    for (int i = 0; i < BLINKS; i++) {
+        cout << "█" << flush;
+        this_thread::sleep_for(chrono::milliseconds(BLINK_MS));
+        cout << "\b \b" << flush;
+        this_thread::sleep_for(chrono::milliseconds(BLINK_MS));
+    }
+
+    // "<E>" alone = stop token, so nothing to stream after the blink
+    if (line.empty() || line == "<E>") {
+        cout << RESET << "\n";
+        return;
+    }
+
+    // stream the words in dim text, cursor sitting after the last word
+    cout << "\033[2m" << flush;
+    stringstream ss(line);
+    string word{};
+    bool first = true;
+    while (ss >> word) {
+        if (!first) cout << " ";
+        first = false;
+        cout << word << "█" << flush;
+        this_thread::sleep_for(chrono::milliseconds(WORD_MS));
+        cout << "\b \b" << flush;
+    }
+
+    cout << RESET << "\n";
+}
+
 int main() {
     srand(time(NULL));
     buildTable();
