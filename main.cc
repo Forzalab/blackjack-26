@@ -992,7 +992,7 @@ string makeLine(const ModelTable& table4, const ModelTable& table3, string& last
     // rand = 0. 0 has <E> -> alt, 0 doesnt have <E> -> next
     
     // shift tokens
-    lastTokens = sSet.trimmedWords + nextWord;
+    lastTokens = sSet.trimmedWords + " " + nextWord; // drop 1st word, add next word. SPACE between, or keys glue ("<S>meow")
     return firstWord + makeLine(table4, table3, lastTokens, wordCount+1);
 }
 
@@ -1034,29 +1034,33 @@ string chatLine() {
     return makeLine(table4, table3, startTokens);
 }
 
-// start line blinker
+// blinker: cursor blinks IN PLACE, where the text cursor is now (no newline, no line wipe)
 void blinker(int ms) {
-    cout << endl;
     int frameDelayMs = 280; // how long between each frame
-    const vector<string> BLINK_FRAMES = {" ","▇"};
+    const vector<string> BLINK_FRAMES = {"▇"," "};
     for (int i = 0; ms >= 0; i++) {
         int frameCurrentIndex = i % BLINK_FRAMES.size(); // i is frame period
-        cout << BEGIN_LINE << BLINK_FRAMES[frameCurrentIndex]; // NEVER NEWLINE THIS
+        cout << BLINK_FRAMES[frameCurrentIndex] << BACKSPACE; // draw, then step back onto the same cell. NEVER NEWLINE THIS
         cout.flush(); // push animation out now
         sleep(frameDelayMs);
         ms -= frameDelayMs;
-        cout << ERASE_LINE;
-    }    
+    }
 }
 
 void streamLine(const string& who, const string& line, const string& color, int ms) {
-    blinker(2500);
-    cout << colorText(who + ": ", color) << endl;
-    stringstream ss(line);
     const string CURSOR = "▇";
+
+    // ---- 1. name first, chat goes on the SAME line right after it ----
+    cout << endl << colorText(who + ": ", color);
+
+    // ---- 2. blink the cursor right after the name (like someone about to type) ----
+    blinker(2000);
+
+    // ---- 3. stream the words: word + cursor, wait, cursor becomes the space ----
+    stringstream ss(line);
     string token{};
     while (ss >> token) { // stops when no words left (ss.str() never empties -> was an infinite loop)
-        cout << token << " " << CURSOR; // NEVER NEWLINE THIS
+        cout << token << CURSOR; // NEVER NEWLINE THIS
         cout.flush();
         sleep(ms);
         cout << BACKSPACE << " ";
