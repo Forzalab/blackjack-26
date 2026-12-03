@@ -773,7 +773,7 @@ ModelTable getModelTable(const string& filepath, int k = K) {
     return map;
 }
 
-string pickNext(const ModelTable& table, const string& phraseKey, int k = K) {
+string pickNext(const ModelTable& table, const string& phraseKey) {
     auto range = table.equal_range(phraseKey);
     vector<ModelNode> nextWordCandidateList{};
     for (auto it = range.first; it != range.second; ++it) {
@@ -844,14 +844,15 @@ string trimStartTokens(const string& s) {
     stringstream ss(s);
     string token{}, sTrimmed{};
     while (ss >> token) {
-        if (token != "<S>") sTrimmed += token;
-        sTrimmed += " "; // side effect: space to join firstword + the next makeLine call
+        if (token != "<S>") { 
+            sTrimmed += token + " "; // side effect: space to join firstword + the next makeLine call
+        }
         token = "";
     }
     return sTrimmed;
 }
 
-string makeLine(const ModelTable& table, string& lastTokens, int wordCount = 0) {
+string makeLine(const ModelTable& table4, const ModelTable& table3, string& lastTokens, int wordCount = 0) {
     auto found = lastTokens.find("<E>");
     bool endReached = (found != string::npos);
     bool wordLimitReached = (wordCount >= 10);
@@ -859,15 +860,23 @@ string makeLine(const ModelTable& table, string& lastTokens, int wordCount = 0) 
 
     wordSplit sSet = removeFirstWord(lastTokens);
     string firstWord = trimStartTokens(sSet.firstWord);
-    string nextWord = pickNext(table, lastTokens, 4);
-    string altNextWord = pickNext(table, sSet.trimmedWords, 3);
+    string nextWord = pickNext(table4, lastTokens, 4);
+    string altNextWord = pickNext(table3, sSet.trimmedWords, 3);
 
     // coin flip for 4 or 3 words variant
-    nextWord = (rand() % 2) ? nextWord : altNextWord;
+    int coinFlip = (rand() % 2);
+    if (coinFlip) {
+        nextWord = (nextWord.find("<E>") != string::npos) ? altNextWord : nextWord;
+    }
+    else {
+        nextWord = (altNextWord.find("<E>") != string::npos) ? nextWord : altNextWord;
+    }
+    // rand = 1. 1 has <E> -> next, 1 doesnt have <E> -> alt
+    // rand = 0. 0 has <E> -> alt, 0 doesnt have <E> -> next
     
     // shift tokens
     lastTokens = sSet.trimmedWords + nextWord;
-    return firstWord + makeLine(table, lastTokens, wordCount+1);
+    return firstWord + makeLine(table4, table3, lastTokens, wordCount+1);
 }
 
 
