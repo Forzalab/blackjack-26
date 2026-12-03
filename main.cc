@@ -287,6 +287,17 @@ void deal() {
             draw(a, !(a.isDealer && n == SECOND_CARD));
 }
 
+
+struct ModelNode {
+//    string phrase{}; to opt for 1gb model load
+    string nextWord{};
+    long long occurence{};
+    double ncpCum{};
+};
+
+using ModelTable = unordered_multimap<string, ModelNode>;
+ModelTable table3{}, table4{};
+
 // ---------- display ----------
 // in: an actor -> out: its hand printed (hole card hidden)
 void showHand(const Actor& a) {
@@ -736,16 +747,8 @@ string hintLine(const Actor& p) {
 
 // the best llm on campus (money back guarantee)
 constexpr int K = 4;
-struct ModelNode {
-//    string phrase{}; to opt for 1gb model load
-    string nextWord{};
-    long long occurence{};
-    double ncpCum{};
-};
-
 constexpr double CUTOFF_THRES = 0.5; // for the llm
 
-using ModelTable = unordered_multimap<string, ModelNode>;
 // KISS: two diff models for k=4 + k=3
 ModelTable getModelTable(const string& filepath, int k = K) {
     ModelTable map{};
@@ -855,7 +858,7 @@ string trimStartTokens(const string& s) {
 string makeLine(const ModelTable& table4, const ModelTable& table3, string& lastTokens, int wordCount = 0) {
     auto found = lastTokens.find("<E>");
     bool endReached = (found != string::npos);
-    bool wordLimitReached = (wordCount >= 10);
+    bool wordLimitReached = (wordCount >= 14);
     if (endReached || wordLimitReached) return trimStartTokens(trimEndToken(lastTokens));
 
     wordSplit sSet = removeFirstWord(lastTokens);
@@ -955,9 +958,17 @@ Grid ASCII2Grid(const string& str) {
 
 string Grid2ASCII(const Grid& grid) {}
 
+
+string chatLine() {
+    string startTokens = "<S> <S> <S> <S>";
+    return makeLine(table3, table4, startTokens);
+}
+
 int main() {
     srand(time(NULL));
     showTitle();
+    table3 = getModelTable("m3.model",3);
+    table4 = getModelTable("m4.model",4);
     buildTable();
     buildSeats();
     cout << "Auto play? (y/n) ";
