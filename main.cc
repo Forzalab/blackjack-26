@@ -291,7 +291,7 @@ char askHitOrStand() {
     char c;
     for (;;) {
         std::cout << "Hit or stand? (h/s): ";
-        bool cinGood = static_cast<bool>(cin >> c);
+        bool cinGood = (bool)(cin >> c);
         if (cin.eof()) return 's';                          // input closed: stand
         cin.clear();                                        // clear buff
         cin.ignore(42069, '\n');                            // "jump" to next newline for reading
@@ -304,7 +304,7 @@ bool askYesNo() {
     char c;
     while (1) {
         std::cout << "Draw BRIDGES or play again? [y] [n] [b]ridges ";
-        bool cinGood = static_cast<bool>(cin >> c);
+        bool cinGood = (bool)(cin >> c);
         if (cin.eof()) return false;                        // input closed: quit
         cin.clear();                                        // clear buff
         cin.ignore(42069, '\n');                            // "jump" to next newline for reading
@@ -665,7 +665,7 @@ int askBet() {
     bool cinGood = false;
     do {
         cout << "How much to bet? (min $" << MIN_BET << ", you have $" << bankroll << " left) ";
-        cinGood = static_cast<bool>(cin >> _bet);
+        cinGood = (bool)(cin >> _bet);
         if (cin.eof()) exit(0);                       // input closed: quit the game
         if (!cinGood) cout << paint("Numbers only, champ.", CYAN) << endl;
         else if (_bet > bankroll) { cinGood = false; cout << paint("We ain't no lender, bet smaller pls.", CYAN) << endl; }
@@ -718,6 +718,41 @@ string hintLine(const Actor& p) {
     return paint("Tip: ", YELLOW) + paint(pickJoke(STAND_JOKES), RED) + "\n";
 }
 
+// the best llm on campus (money back guarantee)
+constexpr int K = 4;
+struct ModelNode {
+    string phrase{};
+    string nextWord{};
+    long long occurence{};
+
+};
+
+unordered_multimap<string, ModelNode> getModelTable(const string& filepath) {
+    unordered_multimap<string, ModelNode> map{};
+    ifstream file(filepath);
+    string s{};
+    while (getline(file, s)) {
+        stringstream ss(s);
+        string phraseKey{}, nextWord{};
+        int count{};
+        bool ok = true;
+        // assume input is not malformed, KISS
+        for (int i = 0; i < K; i++) {
+            string temp{};
+            ok &= (bool)(ss >> temp); // if fail, trips to false
+            if (!ok) break;
+            phraseKey += temp;
+            if (i != K-1) phraseKey += " ";
+        }
+        ok &= (bool)(ss >> nextWord);
+        ok &= (bool)(ss >> count);
+        if (!ok) continue; // malformed input any point skips to nezt line
+        ModelNode node = {phraseKey, nextWord, count};
+        map.insert({phraseKey, node});
+    }
+    return map;
+}
+
 int main() {
     srand(time(NULL));
     buildTable();
@@ -725,7 +760,7 @@ int main() {
     cout << "Auto play? (y/n) ";
     char c; bool status = false;
     do {
-        status = static_cast<bool>(cin >> c);
+        status = (bool)(cin >> c);
         if (cin.eof()) break;                           // input closed: auto stays off
         cin.clear();                                    // clear buff
         cin.ignore(42069, '\n');                        // "jump" to next newline for reading
