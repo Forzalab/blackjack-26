@@ -850,13 +850,15 @@ Grid ASCII2Grid(const string& str) {
     Grid grid{};
     PixelRow pr{};
     Pixel pixel{}; // need reset color as deafult color
-    string potentialColorToken{}, currentColor{};
+    string potentialColorToken{}, finalizedCurrentColor{};
     auto it = str.begin();
     while (1) {
         // final push, wow its a boy.. or girl
         if (it == str.end()) {
+            if (pixel.glyph == "") break;
             pr.push_back(pixel);
-            grid.push_back(pr);
+            if (pixel.glyph[pixel.glyph.size()-1] != '\n')
+                grid.push_back(pr);
             break;
         }
 
@@ -872,13 +874,13 @@ Grid ASCII2Grid(const string& str) {
         // asusming no stray color token, as in color doesnt abruptly newline or end
         if (startColorToken && endColorToken) {
             if (potentialColorToken != RESET)
-                currentColor += potentialColorToken; // append behavior
+                finalizedCurrentColor += potentialColorToken; // append behavior
             else
-                currentColor = RESET; // RESET token behavior, extra ANSI magic
+                finalizedCurrentColor = RESET; // RESET token behavior, extra ANSI magic
         } else if (!startColorToken && !endString) {
             // add PER CHARACTER except colored pxl
             pixel.glyph += string(it, it + byteLength);
-            pixel.color = potentialColorToken; // preserves color across newlines
+            pixel.color = finalizedCurrentColor; // preserves color across newlines
             pr.push_back(pixel);
             pixel = {};
         } else if (!startColorToken && endString) {
