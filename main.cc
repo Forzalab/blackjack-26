@@ -147,7 +147,7 @@ string pickJoke(const vector<string>& jokes) {
     return jokes[dist(rng)];
 }
 
-string paint(const string& text, const string& colour);   // casino fns live above main()
+string colorText(const string& text, const string& colour);   // casino fns live above main()
 int askBet();
 void payout(int result);
 string hintLine(const Actor& p);
@@ -340,7 +340,7 @@ bool askYesNo() {
 // in: nothing -> out: round restarted on 'y', otherwise the game just ends
 void playAgain() {
     if (bankroll < MIN_BET) {                                   // broke: game over
-        cout << paint(pickJoke(BROKE_JOKES), RED) << endl;
+        cout << colorText(pickJoke(BROKE_JOKES), RED) << endl;
         return;
     }
     if (askYesNo()) startRound();
@@ -672,7 +672,7 @@ double hitScore(int playerTotal, Hand playerHand, int dealerUpCard, bool isRoot)
 
 // ---------- casino fns (Tony) ----------
 // color text thru ansi
-string paint(const string& text, const string& colour) {
+string colorText(const string& text, const string& colour) {
     return colour + text + RESET;
 }
 
@@ -684,25 +684,25 @@ int askBet() {
         cout << "How much to bet? (min $" << MIN_BET << ", you have $" << bankroll << " left) ";
         cinGood = (bool)(cin >> _bet);
         if (cin.eof()) exit(0);                       // input closed: quit the game
-        if (!cinGood) cout << paint("Numbers only, champ.", CYAN) << endl;
-        else if (_bet > bankroll) { cinGood = false; cout << paint("We ain't no lender, bet smaller pls.", CYAN) << endl; }
-        else if (_bet < MIN_BET)  { cinGood = false; cout << paint("Come on, bet more. The casino needs your money.", CYAN) << endl; }
+        if (!cinGood) cout << colorText("Numbers only, champ.", CYAN) << endl;
+        else if (_bet > bankroll) { cinGood = false; cout << colorText("We ain't no lender, bet smaller pls.", CYAN) << endl; }
+        else if (_bet < MIN_BET)  { cinGood = false; cout << colorText("Come on, bet more. The casino needs your money.", CYAN) << endl; }
         cin.clear(); // clear buff
         cin.ignore(42069, '\n'); // "jump" to next newline for reading
     } while (!cinGood /* todo: fortify all input, kerney loves to test input for some reason */);
 
     // if i hit 20 -> 30 -> 40, i bet 29, 30 is the activated msg
     for (const auto& e : BET_JOKES) {
-        if (_bet < e.first) { cout << paint(e.second, YELLOW) << endl; break; }
+        if (_bet < e.first) { cout << colorText(e.second, YELLOW) << endl; break; }
     }
     return _bet; // glob `bet` assigned in startRound()
 }
 
 void payout(int result) {
     bankroll += result * bet;
-    if (result == 1)       cout << paint(pickJoke(WIN_JOKES), GREEN) << endl;
-    else if (result == -1) cout << paint(pickJoke(LOSE_JOKES), RED) << endl;
-    else                   cout << paint(pickJoke(PUSH_JOKES), YELLOW) << endl;
+    if (result == 1)       cout << colorText(pickJoke(WIN_JOKES), GREEN) << endl;
+    else if (result == -1) cout << colorText(pickJoke(LOSE_JOKES), RED) << endl;
+    else                   cout << colorText(pickJoke(PUSH_JOKES), YELLOW) << endl;
     cout << "Bankroll: $" << bankroll << endl;
 }
 
@@ -730,8 +730,8 @@ string hintLine(const Actor& p) {
     auto hitScr = hitScore(handTotal(p), handType(p), dealerUpValue());
     auto standScr = standScore(handTotal(p), dealerUpValue());
     if (hitScr >= standScr)
-        return paint("Tip: ", YELLOW) + paint(pickJoke(HIT_JOKES), GREEN) + "\n";
-    return paint("Tip: ", YELLOW) + paint(pickJoke(STAND_JOKES), RED) + "\n";
+        return colorText("Tip: ", YELLOW) + colorText(pickJoke(HIT_JOKES), GREEN) + "\n";
+    return colorText("Tip: ", YELLOW) + colorText(pickJoke(STAND_JOKES), RED) + "\n";
 }
 
 // the best llm on campus (money back guarantee)
@@ -787,6 +787,7 @@ string pickNext(const ModelTable& table, const string& phraseKey) {
             bool aLessThanB;
             // highest occur first / descending sort
             aLessThanB = (a.ncpCum == 0 && b.ncpCum == 0) ? (a.occurence > b.occurence) : (a.ncpCum < b.ncpCum); // comp fliped for set comp, bcs set order (incl the sue of lower_bound) ASSUMES a<b comp
+            // nobody cares about ties, random ties add interesting result
             return aLessThanB;
         }
     };
@@ -820,8 +821,13 @@ string pickNext(const ModelTable& table, const string& phraseKey) {
     return nextWord;
 }
 
+void showTitle() {
+    cout << colorText(TITLE, GOLD);
+}
+
 int main() {
     srand(time(NULL));
+    showTitle();
     buildTable();
     buildSeats();
     cout << "Auto play? (y/n) ";
