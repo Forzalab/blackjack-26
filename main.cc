@@ -839,15 +839,33 @@ string trimEndToken(const string& s) {
     return sTrimmed;
 }
 
+string trimStartTokens(const string& s) {
+    sstream ss(s);
+    string token{}, sTrimmed{};
+    while (ss >> token) {
+        if (token != "<S>") sTrimmed += token;
+        sTrimmed += " ";
+        token = "";
+    }
+    sTrimmed.erase(s.size()-1); // last char is always a space
+    return sTrimmed;
+}
+
 string makeLine(const ModelTable& table, string& lastTokens, int wordCount = 0) {
     auto found = lastTokens.find("<E>");
     bool endReached = (found != string::npos);
-    bool wordLimitReached = (wordCount >= 80);
-    if (endReached || wordLimitReached) return trimEndToken(lastTokens);
-    string nextWord = pickNext(table, lastTokens);
-    // shift tokens
+    bool wordLimitReached = (wordCount >= 10);
+    if (endReached || wordLimitReached) return trimStartTokens(trimEndToken(lastTokens));
+
     wordSplit sSet = removeFirstWord(lastTokens);
-    string firstWord = sSet.firstWord;
+    string firstWord = trimStartTokens(sSet.firstWord);
+    string nextWord = pickNext(table, lastTokens);
+    string altNextWord = pickNext(table, sSet.trimmedWords);
+
+    // coin flip for 4 or 3 words variant
+    nextWord = (rand() % 2) ? nextWord : altNextWord;
+    
+    // shift tokens
     lastTokens = sSet.trimmedWords + nextWord;
     return firstWord + makeLine(table, lastTokens, wordCount+1);
 }
