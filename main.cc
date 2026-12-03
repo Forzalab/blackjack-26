@@ -1050,13 +1050,25 @@ void blinker(int ms) {
 }
 
 void streamLine(const string& who, const string& line, const string& color, int ms) {
-    blinker(2500);
-    cout << colorText(who + ": ", color) << endl;
-    stringstream ss(line);
     const string CURSOR = "▇";
+
+    // ---- 1. name first, chat goes on the SAME line right after it ----
+    cout << endl << colorText(who + ": ", color);
+
+    // ---- 2. blink the cursor right after the name (like someone about to type) ----
+    int blinkCount = 8;
+    for (int i = 0; i < blinkCount; i++) {
+        string frame = (i % 2 == 0) ? CURSOR : " ";
+        cout << frame << BACKSPACE;          // draw, then step back onto the same cell
+        cout.flush();
+        sleep(280);
+    }
+
+    // ---- 3. stream the words: word + cursor, wait, cursor becomes the space ----
+    stringstream ss(line);
     string token{};
     while (ss >> token) { // stops when no words left (ss.str() never empties -> was an infinite loop)
-        cout << token << " " << CURSOR; // NEVER NEWLINE THIS
+        cout << token << CURSOR; // NEVER NEWLINE THIS
         cout.flush();
         sleep(ms);
         cout << BACKSPACE << " ";
