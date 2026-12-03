@@ -236,11 +236,11 @@ void thinkingAnimation(int ms, const string& who, const string& color) {
         "folding laundry. wrong game...",
         "checking if 9 + 10 = 21...",
     };
-    int frameDelayMs = 280; // how long between each frame
+    int frameDelayMs = 80;  // how long between each frame (80 = smooth spin, 280 = dead fish flop)
     int thinkSlugCurrIndex{};
     for (int i = 0; ms >= 0; i++) {
         int frameCurrentIndex = i % FRAMES.size(); // i is frame period
-        if (i % 9 == 0) thinkSlugCurrIndex = rand() % THINKING_SLUGS.size(); 
+        if (i % 25 == 0) thinkSlugCurrIndex = rand() % THINKING_SLUGS.size(); // new slug every ~2 s
         cout << BEGIN_LINE << FRAMES[frameCurrentIndex] << " " << colorText(who, ITALIC) << " is " << colorText(THINKING_SLUGS[thinkSlugCurrIndex], BOLD); // NEVER NEWLINE THIS
         cout.flush(); // push animation out now
         sleep(frameDelayMs);
@@ -734,14 +734,16 @@ double standScore(int playerTotal, int dealerUpCard) {
     if (playerTotal > 21)
         return -1;
 
+    // Ace upcard = soft 11 for dealerEnd. decided ONCE, before the loop (was inside -> 2nd pass saw a hard 11)
+    Hand assumedHand = (dealerUpCard == 1) ? Hand::softHand : Hand::hardHand;
+    int dealerStart = (dealerUpCard == 1) ? 11 : dealerUpCard;
+
     // not bust
     for (int dealerTotal = 17; dealerTotal <= 22 /* 22 is all bust cases */; dealerTotal++) {
         // assume all we know about TOTAL is dealer's visible card (treating hidden card as undrawn)
         // then, an ace becomes a soft and the dealerEnd func assumed that Ace to be 11. Other held card is hard bcs we do not have an Ace.
-        Hand assumedHand = (dealerUpCard == 1) ? Hand::softHand : Hand::hardHand;
-        dealerUpCard = (dealerUpCard == 1) ? 11 : dealerUpCard; // Ace 11 soft for dealerEnd
         // we just grab the chance THAT the dealer meets the expected total from that upcard
-        double dealerChance = dealerEnd(dealerUpCard, assumedHand, static_cast<DealerHand>(dealerTotal));
+        double dealerChance = dealerEnd(dealerStart, assumedHand, static_cast<DealerHand>(dealerTotal));
         if (dealerTotal == 22 || playerTotal > dealerTotal)
             pWin += dealerChance;
         else if (playerTotal < dealerTotal)
@@ -1078,7 +1080,16 @@ int main() {
         table4 = getModelTable("m4.small.model",4);
         modelsLoaded = true;
     });
-    while (!modelsLoaded) thinkingAnimation(500, "WHITEJACK", GOLD); // same spinner, reused
+    // spin on ONE line until the loader is done. frames keep counting, never restart
+    const vector<string> LOAD_FRAMES = {"⠋","⠙","⠹","⠸","⠼","⠴","⠦","⠧","⠇","⠏"};
+    cout << endl;
+    for (int i = 0; !modelsLoaded; i++) {
+        string frame = LOAD_FRAMES[i % LOAD_FRAMES.size()];
+        cout << BEGIN_LINE << frame << " " << colorText("WHITEJACK", ITALIC) << " is " << colorText("loading 1 GB of meows...", BOLD);
+        cout.flush();
+        sleep(80);
+    }
+    cout << ERASE_LINE;
     loader.join();                          // wait for the thread to fully finish
     buildTable();
     buildSeats();
