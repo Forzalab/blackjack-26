@@ -178,7 +178,7 @@ string colorText(const string& text, const string& color);   // casino fns live 
 const string BEGIN_LINE = "\r";
 const string ERASE_LINE = "\r\033[2K";
 
-void thinkingAnimation(int ms) {
+void thinkingAnimation(int ms, const string& who, const string& color) {
     cout << endl; // LEAVE A BLANK LINE FOR CURSOR STUFF
     const vector<string> FRAMES = {"⠋","⠙","⠹","⠸","⠼","⠴","⠦","⠧","⠇","⠏"};
     const vector<string> THINKING_SLUGS = {
@@ -528,6 +528,7 @@ void playerTurn() {
         bool betterToHit = (hitGain >= standGain);
         choice = betterToHit ? 'h' : 's';
         cout << "Auto picks: " << (betterToHit ? "HIT" : "STAND") << endl;
+        sleep(2000); // realism
     } else {
         choice = askHitOrStand();
     }
