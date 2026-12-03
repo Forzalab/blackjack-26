@@ -836,26 +836,49 @@ using Grid = vector<PixelRow>;
 // ref to make it cheep
 void overlayFrgOnGrid(Grid& bkg, const Grid& frg, int offsetX = 0, int offsetY = 0) {}
 
+int utf8GlyphLength(char c) {
+    // pure ANSI magic, so many magic
+    unsigned char uc = (unsigned char)c; // char is signed so comaprision gets wokny
+    if (uc < 0x80) return 1;
+    else if ((uc & 0xE0) == 0xC0) return 2;
+    else if ((uc & 0xF0) == 0xE0) return 3;
+    else if ((uc & 0xF8) == 0xF0) return 4;
+    else return 1;
+}
+
 Grid ASCII2Grid(const string& str) {
     Grid grid{};
     PixelRow pr{};
     Pixel pixel{}; // need reset color as deafult color
-    string token{}, currentColor{};
-    for (auto it = str.begin(); it != str.end(); it++) {
-        token += *it;
+    string potentialColorToken{}, currentColor{};
+    auto it = str.begin();
+    while (1) {
+        // final push, wow its a boy.. or girl
+        if (it == str.end()) {
+            pr.push_back(pixel);
+            grid.push_back(pr);
+            break;
+        }
+
+        potentialColorToken += *it;
+        
         char c = *it;
-        bool startColorToken = token[0] == '\033'; /* one-char ANSI, not 3; assuming NO escaping string */
+        bool startColorToken = potentialColorToken[0] == '\033'; /* one-char ANSI, not 3; assuming NO escaping string */
         bool endColorToken = c == 'm'; // end of color token, m is for magic
         bool endString = c == '\n'; // end of string is handled by the loop end
         bool canClearToken = (!startColorToken) || (startColorToken && endColorToken);
-
+        int byteLength = utf8GlyphLength(c);
+        
         // asusming no stray color token, as in color doesnt abruptly newline or end
         if (startColorToken && endColorToken) {
-            currentColor = token; // assign-override-old to mimic append behavior
+            if (potentialColorToken != RESET)
+                currentColor += potentialColorToken; // append behavior
+            else
+                currentColor = RESET; // RESET token behavior, extra ANSI magic
         } else if (!startColorToken && !endString) {
             // add PER CHARACTER except colored pxl
-            pixel.glyph += *it;
-            pixel.color = currentColor;
+            pixel.glyph += string(it, it + byteLength);
+            pixel.color = potentialColorToken; // preserves color across newlines
             pr.push_back(pixel);
             pixel = {};
         } else if (!startColorToken && endString) {
@@ -865,7 +888,9 @@ Grid ASCII2Grid(const string& str) {
         }
 
         if (canClearToken)
-            token = "";
+            potentialColorToken = "";
+
+        it += byteLength; // assumes ANSI color token is one byte
     }
     return grid;
 }
