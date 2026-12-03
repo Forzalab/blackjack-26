@@ -737,7 +737,7 @@ string hintLine(const Actor& p) {
 // the best llm on campus (money back guarantee)
 constexpr int K = 4;
 struct ModelNode {
-    string phrase{};
+//    string phrase{}; to opt for 1gb model load
     string nextWord{};
     long long occurence{};
     double ncpCum{};
@@ -767,7 +767,7 @@ ModelTable getModelTable(const string& filepath, int k = K) {
         ok &= (bool)(ss >> nextWord);
         ok &= (bool)(ss >> count);
         if (!ok) continue; // malformed input any point skips to nezt line
-        ModelNode node = {phraseKey, nextWord, count};
+        ModelNode node = {nextWord, count};
         map.insert({phraseKey, node});
     }
     return map;
@@ -860,8 +860,8 @@ string makeLine(const ModelTable& table4, const ModelTable& table3, string& last
 
     wordSplit sSet = removeFirstWord(lastTokens);
     string firstWord = trimStartTokens(sSet.firstWord);
-    string nextWord = pickNext(table4, lastTokens, 4);
-    string altNextWord = pickNext(table3, sSet.trimmedWords, 3);
+    string nextWord = pickNext(table4, lastTokens);
+    string altNextWord = pickNext(table3, sSet.trimmedWords);
 
     // coin flip for 4 or 3 words variant
     int coinFlip = (rand() % 2);
