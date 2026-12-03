@@ -54,11 +54,28 @@ void eval();                              // forward declarations (tail calls)
 void startRound();
 
 // ---------- casino: chips, colour, jokes ----------
-const string RED    = "\033[31m";
-const string GREEN  = "\033[32m";
-const string YELLOW = "\033[33m";
-const string CYAN   = "\033[36m";
-const string RESET  = "\033[0m";
+// 256-colour ANSI: "\033[38;5;Nm" sets text colour N (0..255)
+const string RED    = "\033[38;5;203m";  // soft red
+const string GREEN  = "\033[38;5;78m";   // felt green
+const string YELLOW = "\033[38;5;220m";  // warm yellow
+const string CYAN   = "\033[38;5;117m";  // soft aqua
+const string GOLD   = "\033[38;5;214m";  // gold, for money
+const string PINK   = "\033[38;5;218m";  // pink, for banter
+const string GRAY   = "\033[38;5;245m";  // grey, for borders
+const string WHITE  = "\033[38;5;255m";  // bright white
+const string BOLD   = "\033[1m";         // bold text
+const string DIM    = "\033[2m";         // dim text
+const string RESET  = "\033[0m";         // back to normal
+
+// title banner, made once with: figlet -f "ANSI Shadow" WHITEJACK (pre-made, so no figlet needed at runtime)
+const string TITLE = R"ART(
+██╗    ██╗██╗  ██╗██╗████████╗███████╗     ██╗ █████╗  ██████╗██╗  ██╗
+██║    ██║██║  ██║██║╚══██╔══╝██╔════╝     ██║██╔══██╗██╔════╝██║ ██╔╝
+██║ █╗ ██║███████║██║   ██║   █████╗       ██║███████║██║     █████╔╝
+██║███╗██║██╔══██║██║   ██║   ██╔══╝  ██   ██║██╔══██║██║     ██╔═██╗
+╚███╔███╔╝██║  ██║██║   ██║   ███████╗╚█████╔╝██║  ██║╚██████╗██║  ██╗
+ ╚══╝╚══╝ ╚═╝  ╚═╝╚═╝   ╚═╝   ╚══════╝ ╚════╝ ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
+)ART";
 
 const int START_CHIPS = 100;
 const int MIN_BET     = 5;
